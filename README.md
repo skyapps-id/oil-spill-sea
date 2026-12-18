@@ -2,8 +2,6 @@
 
 An interactive map with three **simulated** disaster scenarios for learning integral calculus: an oil spill, volcanic ash and wildfire smoke. Every number in the side panel is computed from the map, with step-by-step explanations in a short summary and a detailed, formula-level version.
 
-**Live:** https://oil-spill.netlify.app/en/ · Bahasa Indonesia: https://oil-spill.netlify.app
-
 ![Oil spill in Jakarta Bay: three slicks from a leaking tanker, with the volume computed as a 2D Riemann sum](docs/screenshots/oil.png)
 
 ## Scenarios
@@ -34,7 +32,7 @@ In code, text is written as `tr('Indonesian text', 'English text')` or `{#if EN}
 
 ## Stack
 
-Vite + Svelte 5 + TypeScript + Leaflet + MapLibre + KaTeX. No backend: the build is a set of static files, deployed on Netlify via `netlify.toml`.
+Vite + Svelte 5 + TypeScript + Leaflet + MapLibre + KaTeX. No backend: the build is a set of static files in `dist/` that any static host can serve.
 
 ## Running
 
