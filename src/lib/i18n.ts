@@ -31,4 +31,4 @@ export function otherLangUrl(): string {
 }
 
 /** Alamat situs publik, untuk tautan kanonis dan hreflang. */
-export const SITE_URL = 'https://oil-spill.netlify.app';
+export const SITE_URL = 'https://integral.skyapps.id';
