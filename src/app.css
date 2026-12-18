@@ -1,0 +1,152 @@
+:root {
+  --bg: #0f1418;
+  --panel: #161d23;
+  --panel-2: #1d262e;
+  --line: #2b3640;
+  --text: #e3e9ee;
+  --muted: #8b9aa6;
+  --accent: #f2c94c; /* kuning sapuan integral */
+  --danger: #e5534b;
+  --ok: #57ab5a;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+button:hover {
+  border-color: var(--muted);
+}
+button.primary {
+  background: var(--accent);
+  color: #1a1a1a;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  text-align: left;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 12px;
+}
+td.num,
+th.num {
+  text-align: right;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  border: 1px solid #fff4;
+  vertical-align: -2px;
+  margin-right: 6px;
+}
+
+details > summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+/* Ikon kapal: tanpa kotak putih bawaan divIcon, dengan bayangan supaya terbaca di atas citra gelap */
+.ship-icon {
+  background: none;
+  border: 0;
+  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 4px #fff6);
+}
+
+/* OSM diredam: laut jadi biru tua kehijauan (nada menengah), daratan abu-abu,
+   sehingga kilau keperakan dan inti hitam sama-sama kontras */
+.basemap-muted {
+  filter: grayscale(0.35) brightness(0.52) contrast(1.15) saturate(1.5) hue-rotate(-8deg);
+}
+
+/* OSM gelap: dibalik lalu diputar warnanya, laut jadi biru malam, daratan abu-abu gelap */
+.basemap-dark {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85) saturate(0.55);
+}
+
+/* Tepi minyak lembut seperti di citra, bukan garis tajam */
+.leaflet-oil-pane {
+  filter: blur(1.6px);
+}
+
+/* Leaflet bertema gelap */
+.leaflet-container {
+  background: #0b1a24;
+  font: inherit;
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--panel);
+  color: var(--text);
+}
+.leaflet-popup-content {
+  margin: 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.leaflet-control-layers,
+.leaflet-bar a {
+  background: var(--panel);
+  color: var(--text);
+  border-color: var(--line);
+}
+.leaflet-bar a:hover,
+.leaflet-bar a:focus {
+  background: var(--panel-2);
+  color: var(--accent);
+}
+.leaflet-bar a.leaflet-disabled {
+  background: var(--panel);
+  color: #555;
+}
+.leaflet-control-attribution {
+  background: #000a !important;
+  color: #ccc;
+}
+.leaflet-control-attribution a {
+  color: #9cc;
+}
