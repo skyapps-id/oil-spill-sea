@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Peta untuk skenario berbasis medan (abu vulkanik, asap): raster nilai di atas peta
-  // dasar, garis/titik anotasi, kota, ikon sumber, legenda, dan popup klik.
-  import L from 'leaflet';
+  // Peta untuk skenario berbasis medan (abu vulkanik, asap), MapLibre GL: raster nilai di atas
+  // peta dasar, garis/titik anotasi, kota, ikon sumber, legenda, dan popup klik.
+  import type { ImageSource, Map as GLMap, Marker, Popup } from 'maplibre-gl';
   import { tr } from '../lib/i18n';
   import { onMount, untrack } from 'svelte';
   import type { Pt } from '../lib/geo/geometry';
@@ -9,8 +9,8 @@
   import type { Grid } from '../lib/hazard/grid';
   import type { Place } from '../lib/hazard/ash';
   import type { Annotation } from '../lib/map/annotations';
-  import { addBasemaps } from '../lib/map/basemap';
   import type { RGBA } from '../lib/map/colormap';
+  import { annotationLayer, createMap, fmtLat, fmtLon, hoverTip, LayersControl, sweepLayer, type ML } from '../lib/map/gl';
 
   let {
     proj,
@@ -40,94 +40,134 @@
   } = $props();
 
   let container: HTMLDivElement;
-  let map: L.Map | undefined = $state();
-  let overlay: L.ImageOverlay | undefined;
-  /** Salinan raster yang redup, tampil di bawah raster utama selama animasi sapuan. */
-  let dimOverlay: L.ImageOverlay | undefined;
-  let sweepLine: L.Polyline | undefined;
-  let rasterVersion = $state(0);
-  let annotLayer: L.LayerGroup | undefined;
+  let map: GLMap | undefined = $state();
+  let annot: ReturnType<typeof annotationLayer> | undefined;
+  let setSweep: ((pts: Pt[] | null) => void) | undefined;
   let cursor = $state('');
+  let loading = $state(true);
 
-  const toLatLng = ([x, y]: Pt): L.LatLngTuple => {
-    const [lon, lat] = proj.inverse([x, y]);
-    return [lat, lon];
-  };
-  const fmtLat = (v: number) => `${Math.abs(v).toFixed(5)}° ${v < 0 ? tr('LS', 'S') : tr('LU', 'N')}`;
-  const fmtLon = (v: number) => `${Math.abs(v).toFixed(5)}° ${v < 0 ? tr('BB', 'W') : tr('BT', 'E')}`;
+  /** Piksel raster terakhir (utara di atas), dipakai ulang untuk tiap langkah animasi sapuan. */
+  let base: { img: ImageData; grid: Grid; coords: [Pt, Pt, Pt, Pt] } | null = $state(null);
+
+  const toLngLat = ([x, y]: Pt): Pt => proj.inverse([x, y]);
+  const fitPad = 30;
 
   const VOLCANO_SVG = `<svg viewBox="0 0 40 32" width="40" height="32"><path d="M2 30 L15 8 Q20 4 25 8 L38 30 Z" fill="#6b5a4c" stroke="#e8d9c8" stroke-width="1.5"/><path d="M15.5 9 Q20 6 24.5 9 L22 13 Q20 11 18 13 Z" fill="#ff6a3d"/><circle cx="20" cy="3" r="2.2" fill="#bbb" opacity=".8"/></svg>`;
   const FIRE_SVG = `<svg viewBox="0 0 28 34" width="28" height="34"><path d="M14 2 C16 9 24 12 24 21 A10 10 0 0 1 4 21 C4 15 8 13 9 8 C11 12 12 13 13 13 C13 9 12 6 14 2 Z" fill="#ff7a1a" stroke="#ffd7a0" stroke-width="1.4"/><path d="M14 16 C15 20 19 21 19 25 A5 5 0 0 1 9 25 C9 22 12 20 14 16 Z" fill="#ffd34d"/></svg>`;
+  /** PNG transparen 1×1, isi awal sumber raster sebelum ada data. */
+  const EMPTY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
   onMount(() => {
-    const m = L.map(container, { zoomControl: true, attributionControl: true });
-    // tampilan sementara; zoom sebenarnya diatur efek focus setelah ukuran peta diketahui
-    m.setView([source.lonLat[1], source.lonLat[0]], 10);
-    const basemaps = addBasemaps(m);
-    m.createPane('field').style.zIndex = '405';
-    m.createPane('annot').style.zIndex = '630';
-    annotLayer = L.layerGroup([], { pane: 'annot' }).addTo(m);
-
-    const isVolcano = source.kind === 'volcano';
-    const icon = L.divIcon({
-      className: 'hazard-icon',
-      html: isVolcano ? VOLCANO_SVG : FIRE_SVG,
-      iconSize: isVolcano ? [40, 32] : [28, 34],
-      iconAnchor: isVolcano ? [20, 30] : [14, 30],
+    let disposed = false;
+    let m: GLMap | undefined;
+    createMap(container, { bounds: focus.bounds, padding: fitPad }).then(({ ml, map: gl, vector }) => {
+      if (disposed) return gl.remove();
+      m = gl;
+      setup(ml, gl, vector);
+      map = gl;
+      loading = false;
     });
-    const srcMarker = L.marker([source.lonLat[1], source.lonLat[0]], { icon, keyboard: false, zIndexOffset: 500 })
-      .bindTooltip(source.label)
-      .addTo(m);
-
-    const placeLayer = L.layerGroup().addTo(m);
-    for (const p of places) {
-      L.circleMarker([p.lonLat[1], p.lonLat[0]], {
-        radius: 4,
-        color: '#0c0c0c',
-        weight: 1.5,
-        fillColor: '#ffffff',
-        fillOpacity: 1,
-        interactive: false,
-      })
-        .bindTooltip(p.name, { permanent: true, direction: 'right', offset: [6, 0], className: 'place-label' })
-        .addTo(placeLayer);
-    }
-
-    L.control
-      .layers(basemaps.layers, { [tr('Kota', 'Towns')]: placeLayer, [tr('Sumber', 'Source')]: srcMarker }, { position: 'topright' })
-      .addTo(m);
-    L.control.scale({ metric: true, imperial: false }).addTo(m);
-
-    m.on('mousemove', (e: L.LeafletMouseEvent) => {
-      cursor = `${fmtLat(e.latlng.lat)}  ${fmtLon(e.latlng.lng)}`;
-    });
-    m.on('click', (e: L.LeafletMouseEvent) => {
-      const [x, y] = proj.forward([e.latlng.lng, e.latlng.lat]);
-      const head = `<b>${fmtLat(e.latlng.lat)} ${fmtLon(e.latlng.lng)}</b><br>`;
-      L.popup().setLatLng(e.latlng).setContent(head + describe(x, y)).openOn(m);
-    });
-
-    map = m;
-    return () => m.remove();
+    return () => {
+      disposed = true;
+      m?.remove();
+    };
   });
 
-  // Raster: grid → kanvas 1 piksel per sel (utara di atas) → gambar di atas peta.
+  function setup(ml: ML, m: GLMap, vector: boolean) {
+    const [w, s] = focus.bounds[0];
+    const [e, n] = focus.bounds[1];
+    m.addSource('field', {
+      type: 'image',
+      url: EMPTY_PNG,
+      coordinates: [
+        [w, n],
+        [e, n],
+        [e, s],
+        [w, s],
+      ],
+    });
+    m.addLayer({
+      id: 'field',
+      type: 'raster',
+      source: 'field',
+      layout: { visibility: 'none' },
+      paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' },
+    });
+    annot = annotationLayer(ml, m);
+    setSweep = sweepLayer(m);
+
+    const tip = hoverTip(ml, m);
+
+    // Ikon sumber (gunung/api) dan titik kota: marker HTML yang ikut bergerak tiap frame.
+    const isVolcano = source.kind === 'volcano';
+    const icon = document.createElement('div');
+    icon.className = 'hazard-icon';
+    icon.innerHTML = isVolcano ? VOLCANO_SVG : FIRE_SVG;
+    icon.addEventListener('mouseenter', () => tip.show(source.lonLat, source.label));
+    icon.addEventListener('mouseleave', () => tip.hide());
+    const srcMarker = new ml.Marker({ element: icon, anchor: 'bottom', offset: [0, 2] }).setLngLat(source.lonLat).addTo(m);
+
+    const placeMarkers: Marker[] = places.map((p) => {
+      const el = document.createElement('div');
+      el.className = 'place-pt';
+      const lab = document.createElement('span');
+      lab.className = 'place-label';
+      lab.textContent = p.name;
+      el.append(lab);
+      return new ml.Marker({ element: el }).setLngLat(p.lonLat).addTo(m);
+    });
+
+    const show = (mk: Marker, v: boolean) => (mk.getElement().style.display = v ? '' : 'none');
+    m.addControl(
+      new LayersControl({
+        vector,
+        overlays: [
+          { label: tr('Kota', 'Towns'), visible: true, set: (v) => placeMarkers.forEach((mk) => show(mk, v)) },
+          { label: tr('Sumber', 'Source'), visible: true, set: (v) => show(srcMarker, v) },
+        ],
+        onBasemap: () => {},
+      }),
+      'top-right',
+    );
+
+    m.on('mousemove', (ev) => {
+      cursor = `${fmtLat(ev.lngLat.lat)}  ${fmtLon(ev.lngLat.lng)}`;
+      const label = annot?.labelAt(ev.point);
+      if (label) tip.show(ev.lngLat, label);
+      else tip.hide();
+    });
+    m.getCanvas().addEventListener('mouseleave', () => tip.hide());
+
+    let popup: Popup | undefined;
+    m.on('click', (ev) => {
+      const [x, y] = proj.forward([ev.lngLat.lng, ev.lngLat.lat]);
+      const head = `<b>${fmtLat(ev.lngLat.lat)} ${fmtLon(ev.lngLat.lng)}</b><br>`;
+      popup?.remove();
+      popup = new ml.Popup({ maxWidth: '320px' }).setLngLat(ev.lngLat).setHTML(head + describe(x, y)).addTo(m);
+    });
+  }
+
+  /** Gambar ImageData ke kanvas → data URL untuk sumber gambar MapLibre. */
+  function toUrl(img: ImageData): string {
+    const cv = document.createElement('canvas');
+    cv.width = img.width;
+    cv.height = img.height;
+    cv.getContext('2d')!.putImageData(img, 0, 0);
+    return cv.toDataURL();
+  }
+
+  // Raster: grid → 1 piksel per sel (utara di atas) → gambar yang menempel di keempat sudut grid UTM.
   $effect(() => {
     const r = raster;
-    if (!map) return;
+    const m = map;
+    if (!m) return;
     if (!r) {
-      overlay?.remove();
-      overlay = undefined;
-      dimOverlay?.remove();
-      dimOverlay = undefined;
+      m.setLayoutProperty('field', 'visibility', 'none');
+      base = null;
       return;
     }
     const g = r.grid;
-    const cv = document.createElement('canvas');
-    cv.width = g.nx;
-    cv.height = g.ny;
-    const ctx = cv.getContext('2d')!;
-    const img = ctx.createImageData(g.nx, g.ny);
+    const img = new ImageData(g.nx, g.ny);
     for (let j = 0; j < g.ny; j++) {
       const row = g.ny - 1 - j;
       for (let i = 0; i < g.nx; i++) {
@@ -139,130 +179,68 @@
         img.data[o + 3] = Math.round(ca * 255);
       }
     }
-    ctx.putImageData(img, 0, 0);
-    const url = cv.toDataURL();
-    const bounds = L.latLngBounds([toLatLng([g.x0, g.y0]), toLatLng([g.x0 + g.nx * g.cell, g.y0 + g.ny * g.cell])]);
-    const cls = r.pixelated ? 'field-raster pixelated' : 'field-raster';
-    if (overlay) {
-      overlay.setUrl(url);
-      overlay.setBounds(bounds);
-      const el = overlay.getElement();
-      if (el) el.className = `leaflet-image-layer leaflet-zoom-animated ${cls}`;
-    } else {
-      overlay = L.imageOverlay(url, bounds, { pane: 'field', interactive: false, className: cls }).addTo(map);
-    }
-    if (dimOverlay) {
-      dimOverlay.setUrl(url);
-      dimOverlay.setBounds(bounds);
-    }
-    untrack(() => rasterVersion++);
+    const x1 = g.x0 + g.nx * g.cell;
+    const y1 = g.y0 + g.ny * g.cell;
+    const coords: [Pt, Pt, Pt, Pt] = [
+      toLngLat([g.x0, y1]),
+      toLngLat([x1, y1]),
+      toLngLat([x1, g.y0]),
+      toLngLat([g.x0, g.y0]),
+    ];
+    m.setPaintProperty('field', 'raster-resampling', r.pixelated ? 'nearest' : 'linear');
+    base = { img, grid: g, coords };
   });
 
-  // Sapuan: kolom yang sudah dijumlahkan tampil penuh, sisanya redup, garis kuning di batasnya.
+  // Gambar raster; selama animasi sapuan, kolom yang sudah dijumlahkan tampil penuh dan sisanya
+  // redup, dengan garis kuning di batasnya.
   $effect(() => {
+    const b = base;
     const k = sweep;
-    void rasterVersion;
-    const r = untrack(() => raster);
-    if (!map || !overlay || !r) return;
-    const el = overlay.getElement();
-    if (k === null) {
-      if (el) el.style.clipPath = '';
-      dimOverlay?.remove();
-      dimOverlay = undefined;
-      sweepLine?.remove();
-      sweepLine = undefined;
-      return;
-    }
-    const g = r.grid;
-    const frac = Math.max(0, Math.min(1, k / g.nx));
-    const b = overlay.getBounds();
-    if (!dimOverlay) {
-      const url = (el as HTMLImageElement | undefined)?.src ?? '';
-      dimOverlay = L.imageOverlay(url, b, {
-        pane: 'field',
-        interactive: false,
-        opacity: 0.22,
-        className: r.pixelated ? 'field-raster pixelated' : 'field-raster',
-      }).addTo(map);
-      overlay.bringToFront();
-    }
-    if (el) el.style.clipPath = `inset(0 ${((1 - frac) * 100).toFixed(3)}% 0 0)`;
-    const lng = b.getWest() + frac * (b.getEast() - b.getWest());
-    const pts: L.LatLngTuple[] = [
-      [b.getSouth(), lng],
-      [b.getNorth(), lng],
-    ];
-    if (sweepLine) sweepLine.setLatLngs(pts);
-    else sweepLine = L.polyline(pts, { pane: 'annot', color: '#f2c94c', weight: 3, interactive: false }).addTo(map);
+    const m = map;
+    if (!m || !b || !setSweep) return;
+    let img = b.img;
+    const g = b.grid;
+    if (k !== null) {
+      const cut = Math.max(0, Math.min(g.nx, Math.round(k)));
+      img = new ImageData(new Uint8ClampedArray(b.img.data), g.nx, g.ny);
+      for (let row = 0; row < g.ny; row++)
+        for (let i = cut; i < g.nx; i++) {
+          const o = (i + row * g.nx) * 4 + 3;
+          img.data[o] = Math.round(img.data[o] * 0.22);
+        }
+      const x = g.x0 + (cut / g.nx) * g.nx * g.cell;
+      setSweep([toLngLat([x, g.y0]), toLngLat([x, g.y0 + g.ny * g.cell])]);
+    } else setSweep(null);
+    (m.getSource('field') as ImageSource).updateImage({ url: toUrl(img), coordinates: b.coords });
+    m.setLayoutProperty('field', 'visibility', 'visible');
   });
 
   // Anotasi: garis, titik, dan label teks.
   $effect(() => {
     const list = annotations;
-    if (!map || !annotLayer) return;
-    annotLayer.clearLayers();
-    for (const a of list) {
-      if (a.kind === 'line') {
-        const ln = L.polyline(a.pts.map(toLatLng), {
-          pane: 'annot',
-          color: a.color,
-          weight: a.weight,
-          dashArray: a.dash,
-          interactive: !!a.label,
-        });
-        if (a.label) ln.bindTooltip(a.label, { sticky: true });
-        annotLayer.addLayer(ln);
-      } else if (a.kind === 'point') {
-        annotLayer.addLayer(
-          L.circleMarker(toLatLng(a.at), {
-            pane: 'annot',
-            radius: 7,
-            color: a.color,
-            weight: 2.5,
-            fillColor: a.color,
-            fillOpacity: a.hollow ? 0 : 0.95,
-          }).bindTooltip(a.label, { permanent: true, direction: 'right', offset: [8, 0], className: 'annot-label' }),
-        );
-      } else {
-        annotLayer.addLayer(
-          L.marker(toLatLng(a.at), {
-            pane: 'annot',
-            interactive: false,
-            keyboard: false,
-            icon: L.divIcon({
-              className: 'contour-label',
-              html: `<span style="color:${a.color ?? '#fff'}">${a.text}</span>`,
-              iconSize: [0, 0],
-            }),
-          }),
-        );
-      }
-    }
+    if (!map || !annot) return;
+    annot.set(list, toLngLat);
   });
 
   // Zoom ke wilayah fokus saat kuncinya berganti (misal pindah sub-tab), bukan saat slider digeser.
-  let ready = $state(false);
-  $effect(() => {
-    if (!map) return;
-    const m = map;
-    // tunggu tata letak selesai supaya ukuran peta benar sebelum fitBounds
-    const id = requestAnimationFrame(() => {
-      m.invalidateSize();
-      ready = true;
-    });
-    return () => cancelAnimationFrame(id);
-  });
+  let firstFocus = true;
   $effect(() => {
     const key = focus.key;
-    if (!map || !ready) return;
-    const b = untrack(() => focus.bounds);
+    const m = map;
+    if (!m) return;
     void key;
-    map.fitBounds(L.latLngBounds(b.map(([lon, lat]) => [lat, lon] as L.LatLngTuple)), { padding: [30, 30] });
+    if (firstFocus) {
+      firstFocus = false;
+      return;
+    }
+    const b = untrack(() => focus.bounds);
+    m.fitBounds(b, { padding: fitPad });
   });
 </script>
 
 <div class="wrap">
   <div class="map" bind:this={container}></div>
+  {#if loading}<div class="loading">{tr('Memuat peta…', 'Loading map…')}</div>{/if}
   <div class="north" title={tr('Utara', 'North')}>▲<br />{tr('U', 'N')}</div>
   <div class="sim">{tr('SIMULASI · bukan kejadian nyata', 'SIMULATION · not a real event')}</div>
   {#if legend}
@@ -285,11 +263,19 @@
     position: absolute;
     inset: 0;
   }
+  .loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    pointer-events: none;
+  }
   .north {
     position: absolute;
-    top: 80px;
-    left: 12px;
-    z-index: 500;
+    top: 82px;
+    left: 10px;
+    z-index: 3;
     background: #000a;
     border-radius: 6px;
     padding: 4px 8px;
@@ -303,7 +289,7 @@
     top: 10px;
     left: 50%;
     transform: translateX(-50%);
-    z-index: 500;
+    z-index: 3;
     background: #e5534bdd;
     color: #fff;
     font-weight: 700;
@@ -316,8 +302,8 @@
   .legend {
     position: absolute;
     left: 10px;
-    bottom: 34px;
-    z-index: 500;
+    bottom: 40px;
+    z-index: 3;
     background: #1a2730d9;
     backdrop-filter: blur(4px);
     border: 1px solid var(--line);
@@ -354,9 +340,9 @@
   }
   .cursor {
     position: absolute;
-    bottom: 26px;
+    bottom: 30px;
     right: 8px;
-    z-index: 500;
+    z-index: 3;
     background: #000a;
     padding: 2px 8px;
     border-radius: 4px;

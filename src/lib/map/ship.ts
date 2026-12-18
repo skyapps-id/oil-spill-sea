@@ -72,19 +72,32 @@ const SVG = `
 export const SHIP_LENGTH_M = 250;
 
 /**
- * HTML ikon kapal untuk L.divIcon.
- * @param lengthPx panjang kapal di layar, px
- * @param headingDeg arah haluan, derajat dari utara searah jarum jam
+ * Gambar kapal (PNG data URL) dalam kotak persegi, haluan diputar headingDeg, dengan bayangan
+ * supaya terbaca di laut gelap. Dipasang sebagai sumber gambar MapLibre yang menempel di peta,
+ * jadi ukurannya ikut zoom secara halus seperti tumpahannya. Kapal mengisi panjang kotak.
  */
-export function shipHtml(lengthPx: number, headingDeg: number): string {
-  const w = lengthPx / 4;
-  return (
-    `<div style="width:${lengthPx}px;height:${lengthPx}px;display:flex;align-items:center;justify-content:center;` +
-    `transform:rotate(${headingDeg}deg)"><div style="width:${w}px;height:${lengthPx}px">${SVG}</div></div>`
-  );
+export async function shipImageUrl(headingDeg: number, sizePx = 512): Promise<string> {
+  const pad = 24;
+  const inner = sizePx - 2 * pad;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${inner}" height="${inner}" viewBox="0 0 160 160">` +
+    `<g transform="rotate(${headingDeg} 80 80)"><g transform="translate(60 0)">` +
+    SVG.replace('<svg ', '<svg width="40" height="160" ') +
+    `</g></g></svg>`;
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  await img.decode();
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = sizePx;
+  const ctx = cv.getContext('2d')!;
+  ctx.shadowColor = 'rgba(0,0,0,0.9)';
+  ctx.shadowBlur = 8;
+  ctx.drawImage(img, pad, pad, inner, inner);
+  ctx.shadowColor = 'rgba(255,255,255,0.35)';
+  ctx.shadowBlur = 14;
+  ctx.drawImage(img, pad, pad, inner, inner);
+  return cv.toDataURL('image/png');
 }
 
-/** Meter per piksel di lintang tertentu untuk zoom Web Mercator. */
-export function metersPerPixel(lat: number, zoom: number): number {
-  return (40075016.686 * Math.cos((lat * Math.PI) / 180)) / 2 ** (zoom + 8);
-}
+/** Padding kosong di tepi gambar kapal, sebagai pecahan sisi (untuk menghitung sudut gambar). */
+export const SHIP_IMAGE_PAD = 24 / 512;

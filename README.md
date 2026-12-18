@@ -32,7 +32,7 @@ In code, text is written as `tr('Indonesian text', 'English text')` or `{#if EN}
 
 ## Stack
 
-Vite + Svelte 5 + TypeScript + Leaflet + MapLibre + KaTeX. No backend: the build is a set of static files in `dist/` that any static host can serve.
+Vite + Svelte 5 + TypeScript + MapLibre GL + KaTeX. No backend: the build is a set of static files in `dist/` that any static host can serve.
 
 ## Running
 
@@ -52,7 +52,7 @@ npm run build    # static output in dist/
 | `src/lib/hazard/` | Shared field grid (integrals, area above a threshold, contours), the Merapi ash model, the peat smoke model (Briggs/Pasquill–Gifford, ISPU) |
 | `src/lib/geo/` | Plane geometry (shoelace formula, point in polygon) and a home-grown UTM projection (Krüger series, tested against proj4) |
 | `src/lib/data/` | The simulated Jakarta Bay scenario (GeoJSON) and per-patch volume calculation |
-| `src/lib/map/` | Base map, color scales, map annotations, tanker icon |
+| `src/lib/map/` | MapLibre setup (`gl.ts`: night-blue base map, layer switcher, annotations, tooltips), color scales, tanker image |
 | `src/lib/i18n.ts` | Active language (`EN`, `LANG`, `LOCALE`), `tr()`, and the URL of the other language |
 | `src/components/` | One view per scenario (`OilView`, `AshView`, `SmokeView`), maps (`MapView`, `FieldMap`), lesson panels, KaTeX formula renderer |
 
@@ -64,5 +64,6 @@ npm run build    # static output in dist/
 - Ash: thickness follows h = h₀·e^(−k√A) with elliptical isopachs stretched downwind, plus random texture. The sum over a 250 m grid is within 1 % of 2h₀/k².
 - Smoke: the burned area is split into 1 km source blocks and their plumes are added up. σz is capped by the mixing layer (σz ≤ 0.8·zi). The daily weather (stability, wind, emissions) follows a fixed schedule in `conditionsAt`.
 - KaTeX is only downloaded when a formula panel is opened.
-- Default base map: the OpenFreeMap "dark" vector style ([openfreemap.org](https://openfreemap.org)), recolored to a navy palette and rendered by MapLibre GL inside Leaflet (`@maplibre/maplibre-gl-leaflet`). MapLibre (about 300 KB gzipped) loads after the map first appears. If it fails, the map falls back to dark OSM tiles.
-- Alternatives: dark blue (`.basemap-dark`) and muted (`.basemap-muted`) OpenStreetMap tiles. Respect the [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/) if you serve them publicly with heavy traffic.
+- Maps are drawn with MapLibre GL (WebGL), like ship.skyapps.id: base map, spill, rasters and annotations share one renderer, so zooming is continuous and smooth. The tanker is an image pinned to map coordinates (drawn at 2x its real 250 m length), so it scales with the map. MapLibre (about 300 KB gzipped) loads after the page appears.
+- Default base map: the OpenFreeMap "dark" vector style ([openfreemap.org](https://openfreemap.org)), recolored to a navy palette before the map is created. If it fails to load, the map falls back to dark OSM tiles.
+- Alternatives in the layer switcher: dark blue and muted OpenStreetMap tiles, tinted with raster paint properties. Respect the [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/) if you serve them publicly with heavy traffic.

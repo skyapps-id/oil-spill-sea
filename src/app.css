@@ -128,98 +128,188 @@ details > summary {
   color: var(--muted);
 }
 
-/* Ikon kapal: tanpa kotak putih bawaan divIcon, dengan bayangan supaya terbaca di atas citra gelap */
-.ship-icon {
-  background: none;
-  border: 0;
-  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 4px #fff6);
-}
-
-/* OSM diredam: laut jadi biru tua kehijauan (nada menengah), daratan abu-abu,
-   sehingga kilau keperakan dan inti hitam sama-sama kontras */
-.basemap-muted {
-  filter: grayscale(0.35) brightness(0.52) contrast(1.15) saturate(1.5) hue-rotate(-8deg);
-}
-
-/* OSM gelap: dibalik lalu diputar warnanya, laut jadi biru malam, daratan abu-abu gelap */
-.basemap-dark {
-  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.85) saturate(0.55);
-}
-
-/* Tepi minyak lembut seperti di citra, bukan garis tajam */
-.leaflet-oil-pane {
-  filter: blur(1.6px);
-}
-
-/* Leaflet bertema gelap */
-.leaflet-container {
+/* ===== Peta MapLibre bertema gelap =====
+   Selektor diawali .maplibregl-map supaya menang atas CSS MapLibre, yang dimuat belakangan. */
+.maplibregl-map {
   background: #0f1e30; /* sama dengan daratan peta biru malam, tidak berkedip saat ubin dimuat */
   font: inherit;
 }
-.leaflet-popup-content-wrapper,
-.leaflet-popup-tip {
-  background: var(--panel);
-  color: var(--text);
-}
-.leaflet-popup-content {
-  margin: 10px 12px;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.leaflet-control-layers,
-.leaflet-bar a {
-  background: var(--panel);
-  color: var(--text);
-  border-color: var(--line);
-}
-.leaflet-bar a:hover,
-.leaflet-bar a:focus {
-  background: var(--panel-2);
-  color: var(--accent);
-}
-.leaflet-bar a.leaflet-disabled {
-  background: var(--panel);
-  color: #555;
-}
-.leaflet-control-attribution {
-  background: #000a !important;
-  color: #ccc;
-}
-.leaflet-control-attribution a {
-  color: #9cc;
-}
-
-/* label titik di peta (titik pusat, dll.) */
-.leaflet-tooltip.annot-label {
+.maplibregl-map .maplibregl-popup-content {
   background: var(--panel);
   color: var(--text);
   border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 26px 10px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: 0 6px 20px #0008;
+}
+.maplibregl-map .maplibregl-popup-close-button {
+  color: var(--muted);
+  font-size: 18px;
+  padding: 0 6px;
+}
+.maplibregl-map .maplibregl-popup-close-button:hover {
+  background: none;
+  color: var(--accent);
+}
+.maplibregl-map .maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.maplibregl-map .maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-map .maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--panel);
+}
+.maplibregl-map .maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.maplibregl-map .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-map .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--panel);
+}
+.maplibregl-map .maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--panel);
+}
+.maplibregl-map .maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--panel);
+}
+/* tooltip melayang (kapal, garis anotasi, ikon sumber) */
+.maplibregl-map .map-tip {
+  pointer-events: none;
+}
+.maplibregl-map .map-tip .maplibregl-popup-content {
+  padding: 3px 8px;
+  font-size: 12px;
   box-shadow: none;
+}
+.maplibregl-map .map-tip .maplibregl-popup-tip {
+  display: none;
+}
+.maplibregl-map .maplibregl-ctrl-group {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.maplibregl-map .maplibregl-ctrl-group button + button {
+  border-top-color: var(--line);
+}
+.maplibregl-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1) brightness(0.9);
+}
+.maplibregl-map .maplibregl-ctrl-group button:not(:disabled):hover {
+  background-color: var(--panel-2);
+}
+.maplibregl-map .maplibregl-ctrl-scale {
+  background: #000a;
+  color: #ddd;
+  border-color: #ddd;
+}
+.maplibregl-map .maplibregl-ctrl-attrib,
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: #000a;
+  color: #ccc;
+}
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: #9cc;
+}
+.maplibregl-map .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+
+/* kontrol pilihan peta dasar dan lapisan */
+.layers-ctrl {
+  position: relative;
+}
+.layers-btn {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.layers-btn:hover {
+  background: var(--panel-2);
+  color: var(--accent);
+}
+.layers-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 210px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.9;
+  box-shadow: 0 6px 20px #0008;
+}
+.layers-panel label {
+  display: block;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.layers-panel hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
+}
+.layers-ctrl.open .layers-panel {
+  display: block;
+}
+
+/* titik anotasi berlabel (titik pusat, dll.) */
+.annot-pt {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2.5px solid;
+  box-sizing: border-box;
+}
+.annot-label {
+  position: absolute;
+  left: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
   font-size: 12px;
   padding: 2px 6px;
-}
-.leaflet-tooltip.annot-label::before {
-  display: none;
 }
 
 /* ===== skenario abu vulkanik & asap ===== */
 .hazard-icon {
-  background: none;
-  border: 0;
+  cursor: default;
+  line-height: 0;
   filter: drop-shadow(0 0 3px #000) drop-shadow(0 0 6px #ff7a1a66);
 }
-.leaflet-tooltip.place-label {
-  background: none;
-  border: 0;
-  box-shadow: none;
+.place-pt {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1.5px solid #0c0c0c;
+  box-sizing: content-box;
+  pointer-events: none;
+}
+.place-label {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
   color: #e9edf0;
   font-size: 12px;
   font-weight: 600;
-  padding: 0 2px;
   text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 6px #000;
 }
-.leaflet-tooltip.place-label::before {
-  display: none;
+.contour-label {
+  pointer-events: none;
 }
 .contour-label span {
   display: inline-block;
@@ -228,9 +318,6 @@ details > summary {
   font-size: 11px;
   font-weight: 700;
   text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 5px #000;
-}
-.field-raster.pixelated {
-  image-rendering: pixelated;
 }
 
 /* Tata letak satu skenario: peta di kiri, panel di kanan */
@@ -572,8 +659,7 @@ details > summary {
 }
 
 @media (max-width: 700px) {
-  .leaflet-control-attribution {
+  .maplibregl-map .maplibregl-ctrl-attrib {
     font-size: 9px;
-    max-width: 70%;
   }
 }
