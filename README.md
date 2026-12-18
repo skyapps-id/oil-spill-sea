@@ -1,43 +1,70 @@
-# Peta Bencana · Kalkulus Integral
+# Disaster Map · Integral Calculus
 
-Peta interaktif berisi tiga skenario bencana **simulasi** untuk belajar integral. Pilih skenario di header; alamat `#abu` dan `#asap` membuka skenario itu langsung.
+An interactive map with three **simulated** disaster scenarios for learning integral calculus: an oil spill, volcanic ash and wildfire smoke. Every number in the side panel is computed from the map, with step-by-step explanations in a short summary and a detailed, formula-level version.
 
-| Skenario | Lokasi | Integral yang dipelajari |
+**Live:** https://oil-spill.netlify.app/en/ · Bahasa Indonesia: https://oil-spill.netlify.app
+
+![Oil spill in Jakarta Bay: three slicks from a leaking tanker, with the volume computed as a 2D Riemann sum](docs/screenshots/oil.png)
+
+## Scenarios
+
+Pick a scenario in the header. The hashes `#oil`, `#ash` and `#smoke` open a scenario directly (`#minyak`, `#abu` and `#asap` on the Indonesian page).
+
+| Scenario | Location | Integrals covered |
 | --- | --- | --- |
-| Tumpahan minyak | Teluk Jakarta | Volume ∬h dA (jumlah Riemann 2D, Fubini), model 1D, massa, dispersan, titik pusat (momen), total bocoran ∫Q dt, fluks lewat boom ∫h·u ds |
-| Abu vulkanik | Gunung Merapi | Volume abu dengan sel kasar → halus, rumus Pyle V = 2h₀/k² (substitusi, integral parsial, integral tak wajar), koordinat polar V(r), luas wilayah beban atap ∬1[ρh ≥ L] dA |
-| Asap karhutla | Lahan gambut Palangka Raya–Pulang Pisau, Kalimantan Tengah | Emisi ∬ρ·d·EF dA, Gaussian plume dan integral Gauss, kekekalan massa, rata-rata 24 jam (1/T)∫c dt, teorema nilai rata-rata, dosis terhirup ∫c·B dt |
+| Oil spill | Jakarta Bay | Volume ∬h dA (2D Riemann sum, Fubini), a 1D model, mass, dispersant, centre of mass (moments), total leak ∫Q dt, flux past a boom ∫h·u ds |
+| Volcanic ash | Mount Merapi | Ash volume from coarse to fine cells, Pyle's formula V = 2h₀/k² (substitution, integration by parts, improper integrals), polar coordinates V(r), area where roof load is exceeded ∬1[ρh ≥ L] dA |
+| Wildfire smoke | Peatland between Palangka Raya and Pulang Pisau, Central Kalimantan | Emissions ∬ρ·d·EF dA, Gaussian plume and the Gaussian integral, conservation of mass, 24-hour average (1/T)∫c dt, mean value theorem, inhaled dose ∫c·B dt |
 
-Stack: Vite + Svelte 5 + TypeScript + Leaflet. Tanpa backend.
+| Volcanic ash, Merapi | Wildfire smoke, Kalimantan |
+| --- | --- |
+| ![Merapi ash in 4 km cells with a 2D Riemann sum](docs/screenshots/ash.png) | ![Gaussian plume of peat smoke drifting toward Palangka Raya, with ISPU threshold lines](docs/screenshots/smoke.png) |
 
-## Menjalankan
+## Two languages
+
+English lives at `/en/` and Indonesian at `/`. The **ID / EN** switch in the header moves between them and keeps the current scenario. All lesson text, formulas, map popups, legends and number formats (12.69 vs 12,69) follow the chosen language.
+
+| Indonesian version | Mobile |
+| --- | --- |
+| ![The Pyle formula tab for Merapi ash in Indonesian](docs/screenshots/indonesian.png) | <img src="docs/screenshots/mobile.png" alt="Mobile layout: map on top, lesson below" width="280"> |
+
+Each language is its own HTML page (`en/index.html` and `index.html`). Search engines get a matching title, description, canonical URL, `hreflang` links, Open Graph image (`public/og-en.png`, `public/og-id.png`) and JSON-LD. Each page also carries a static summary for crawlers that is replaced once JavaScript runs. `public/sitemap.xml` lists both languages.
+
+In code, text is written as `tr('Indonesian text', 'English text')` or `{#if EN}…{:else}…{/if}`, both from `src/lib/i18n.ts`. The language comes from the `lang` attribute on `<html>`.
+
+## Stack
+
+Vite + Svelte 5 + TypeScript + Leaflet + MapLibre + KaTeX. No backend: the build is a set of static files, deployed on Netlify via `netlify.toml`.
+
+## Running
 
 ```bash
 npm install
-npm run dev      # server pengembangan
-npm test         # unit test (Vitest)
-npm run check    # type-check (svelte-check)
-npm run build    # hasil statis di dist/
+npm run dev      # dev server
+npm test         # unit tests (Vitest)
+npm run check    # type check (svelte-check)
+npm run build    # static output in dist/
 ```
 
-## Struktur
+## Structure
 
-| Folder | Isi |
+| Folder | Contents |
 | --- | --- |
-| `src/lib/integral/` | Matematika murni tanpa framework: kelas Bonn Agreement, metode numerik 1D, model 1D eksak, jumlah Riemann 2D, konversi satuan, penerapan minyak |
-| `src/lib/hazard/` | Grid medan bersama (integral, luas di atas ambang, kontur), model abu Merapi, model asap gambut (Briggs/Pasquill–Gifford, ISPU) |
-| `src/lib/geo/` | Geometri bidang (shoelace, titik dalam poligon) dan proyeksi UTM sendiri (deret Krüger, diuji terhadap proj4) |
-| `src/lib/data/` | Skenario simulasi Teluk Jakarta (GeoJSON) dan perhitungan volume per patch |
-| `src/lib/map/` | Peta dasar, skala warna, anotasi peta, ikon kapal |
-| `src/components/` | Tampilan per skenario (`OilView`, `AshView`, `SmokeView`), peta (`MapView`, `FieldMap`), panel pelajaran, perender rumus KaTeX |
+| `src/lib/integral/` | Framework-free math: Bonn Agreement classes, 1D numerical methods, the exact 1D model, 2D Riemann sums, unit conversion, oil applications |
+| `src/lib/hazard/` | Shared field grid (integrals, area above a threshold, contours), the Merapi ash model, the peat smoke model (Briggs/Pasquill–Gifford, ISPU) |
+| `src/lib/geo/` | Plane geometry (shoelace formula, point in polygon) and a home-grown UTM projection (Krüger series, tested against proj4) |
+| `src/lib/data/` | The simulated Jakarta Bay scenario (GeoJSON) and per-patch volume calculation |
+| `src/lib/map/` | Base map, color scales, map annotations, tanker icon |
+| `src/lib/i18n.ts` | Active language (`EN`, `LANG`, `LOCALE`), `tr()`, and the URL of the other language |
+| `src/components/` | One view per scenario (`OilView`, `AshView`, `SmokeView`), maps (`MapView`, `FieldMap`), lesson panels, KaTeX formula renderer |
 
-## Catatan
+## Notes
 
-- Semua skenario adalah simulasi dan diberi label di peta. Koordinat kota hanya perkiraan.
-- Luas dan volume dihitung dalam meter UTM, bukan dalam derajat.
-- Minyak: volume acuan dihitung dari luas poligon bersarang, V = Σ (Aₖ − Aₖ₊₁)·hₖ. Jumlah Riemann dibandingkan dengan nilai ini.
-- Abu: tebal mengikuti h = h₀·e^(−k√A) dengan isopach elips searah angin, plus tekstur acak. Jumlah grid 250 m selisih < 1 % dari 2h₀/k².
-- Asap: bekas terbakar dipecah menjadi blok sumber 1 km lalu plume-nya dijumlahkan. σz dibatasi lapisan campur (σz ≤ 0,8·zi). Cuaca harian (kestabilan, angin, emisi) mengikuti jadwal tetap di `conditionsAt`.
-- KaTeX baru diunduh saat panel rumus dibuka.
-- Peta dasar default: gaya vektor [OpenFreeMap](https://openfreemap.org) "dark", dirender MapLibre GL di dalam Leaflet (`@maplibre/maplibre-gl-leaflet`). MapLibre (±300 KB gzip) baru diunduh setelah peta tampil. Bila gagal, peta kembali ke OSM gelap.
-- Pilihan lain: OpenStreetMap gelap biru (`.basemap-dark`) dan redup (`.basemap-muted`). Hormati [kebijakan tile OSM](https://operations.osmfoundation.org/policies/tiles/) bila dipakai publik dengan trafik besar.
+- Every scenario is a simulation and is labelled as such on the map. Town coordinates are approximate.
+- Areas and volumes are computed in UTM meters, not in degrees.
+- Oil: the reference volume comes from the areas of nested polygons, V = Σ (Aₖ − Aₖ₊₁)·hₖ. The Riemann sums are compared against it.
+- Ash: thickness follows h = h₀·e^(−k√A) with elliptical isopachs stretched downwind, plus random texture. The sum over a 250 m grid is within 1 % of 2h₀/k².
+- Smoke: the burned area is split into 1 km source blocks and their plumes are added up. σz is capped by the mixing layer (σz ≤ 0.8·zi). The daily weather (stability, wind, emissions) follows a fixed schedule in `conditionsAt`.
+- KaTeX is only downloaded when a formula panel is opened.
+- Default base map: the OpenFreeMap "dark" vector style ([openfreemap.org](https://openfreemap.org)), recolored to a navy palette and rendered by MapLibre GL inside Leaflet (`@maplibre/maplibre-gl-leaflet`). MapLibre (about 300 KB gzipped) loads after the map first appears. If it fails, the map falls back to dark OSM tiles.
+- Alternatives: dark blue (`.basemap-dark`) and muted (`.basemap-muted`) OpenStreetMap tiles. Respect the [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/) if you serve them publicly with heavy traffic.

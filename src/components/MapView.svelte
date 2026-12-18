@@ -117,9 +117,9 @@
     }).addTo(m);
 
     // Kapal tanker tampak atas di titik sumber, haluan menghadap SHIP_HEADING_DEG.
-    // Ukuran mengikuti skala peta (kapal 250 m), dijepit 88–120 px: tetap terlihat saat
+    // Ukuran mengikuti skala peta (kapal 250 m), dijepit 32–120 px: tetap terlihat (tapi kecil) saat
     // zoom jauh, dan tidak membengkak menutupi tumpahan saat zoom dekat.
-    const SHIP_MIN_PX = 88, SHIP_MAX_PX = 120;
+    const SHIP_MIN_PX = 32, SHIP_MAX_PX = 120;
     const shipIcon = (zoom: number) => {
       const real = SHIP_LENGTH_M / metersPerPixel(slat, zoom);
       const px = Math.round(Math.min(SHIP_MAX_PX, Math.max(SHIP_MIN_PX, real)));
