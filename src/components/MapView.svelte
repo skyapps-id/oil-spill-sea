@@ -1,12 +1,14 @@
 <script lang="ts">
   import L from 'leaflet';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { Scenario } from '../lib/data/simulatedSpill';
   import { classAt, selectionBBox, selectionVolume, type Patch } from '../lib/data/patches';
   import { classById } from '../lib/integral/bonn';
   import type { Projection } from '../lib/geo/projection';
   import { fmt, m3ToLiter } from '../lib/integral/units';
   import { metersPerPixel, shipHtml, SHIP_LENGTH_M } from '../lib/map/ship';
+  import type { Annotation } from '../lib/map/annotations';
+  import { addBasemaps } from '../lib/map/basemap';
 
   let {
     scenario,
@@ -15,6 +17,8 @@
     selectedId,
     selectedClassId = null,
     sweepX = null,
+    annotations = [],
+    annotationKey = '',
     onselect,
   }: {
     scenario: Scenario;
@@ -25,6 +29,10 @@
     selectedClassId?: number | null;
     /** Posisi garis sapuan dalam meter UTM (sumbu x), atau null. */
     sweepX?: number | null;
+    /** Titik dan garis tambahan (meter UTM), misalnya titik pusat atau boom. */
+    annotations?: Annotation[];
+    /** Peta di-zoom ke anotasi setiap kali kunci ini berganti. */
+    annotationKey?: string;
     onselect: (id: string, classId: number | null) => void;
   } = $props();
 
@@ -58,6 +66,7 @@
     };
   }
   let sweepLine: L.Polyline | undefined;
+  let annotLayer: L.LayerGroup | undefined;
   let cursor = $state('');
 
   const toLatLng = (x: number, y: number): L.LatLngExpression => {
@@ -69,21 +78,18 @@
     const [slon, slat] = scenario.source;
     const m = L.map(container, { zoomControl: true, attributionControl: true }).setView([slat + 0.04, slon + 0.01], 12);
 
-    // Peta dasar OpenStreetMap: laut satu warna di semua zoom, tanpa tambalan.
-    // Warnanya diatur lewat filter CSS, data petanya tetap asli.
-    const osmUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-    const osmAttr = '&copy; kontributor <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
-    // Default gelap, serasi dengan panel. Inti hitam tetap terlihat karena diberi tepi bercahaya.
-    const osmDark = L.tileLayer(osmUrl, { maxZoom: 19, attribution: osmAttr, className: 'basemap-dark' }).addTo(m);
-    // Nada menengah: kilau terang dan inti hitam sama-sama kontras tanpa tepi tambahan.
-    const osmMuted = L.tileLayer(osmUrl, { maxZoom: 19, attribution: osmAttr, className: 'basemap-muted' });
+    // Peta dasar default gelap (vektor OpenFreeMap). Inti hitam tetap terlihat karena diberi
+    // tepi bercahaya; di peta redup kilau terang dan inti hitam sama-sama kontras tanpa tepi.
+    const basemaps = addBasemaps(m);
     dark = true;
-    m.on('baselayerchange', (e: L.LayersControlEvent) => (dark = e.layer === osmDark));
+    m.on('baselayerchange', (e: L.LayersControlEvent) => (dark = basemaps.isDark(e.layer)));
 
     // Minyak digambar di pane sendiri yang diberi blur (tepi lembut, tanpa garis),
     // sorotan seleksi di pane lain supaya garisnya tetap tajam.
     m.createPane('oil').style.zIndex = '410';
     m.createPane('oilHighlight').style.zIndex = '420';
+    m.createPane('annot').style.zIndex = '630';
+    annotLayer = L.layerGroup([], { pane: 'annot' }).addTo(m);
     const oilRenderer = L.svg({ pane: 'oil' });
     spillLayer = L.geoJSON(scenario.spill, {
       renderer: oilRenderer,
@@ -108,10 +114,7 @@
 
     L.control
       .layers(
-        {
-          'Peta gelap': osmDark,
-          'Peta redup': osmMuted,
-        },
+        basemaps.layers,
         { 'Tumpahan (simulasi)': spillLayer, Sumber: sourceMarker },
         { position: 'topright' },
       )
@@ -200,6 +203,43 @@
     const pts = [toLatLng(x, b.minY), toLatLng(x, b.maxY)];
     if (sweepLine) sweepLine.setLatLngs(pts);
     else sweepLine = L.polyline(pts, { color: '#f2c94c', weight: 3, interactive: false }).addTo(map);
+  });
+
+  // Anotasi dari panel Penerapan.
+  $effect(() => {
+    const list = annotations;
+    if (!map || !annotLayer) return;
+    annotLayer.clearLayers();
+    for (const a of list) {
+      if (a.kind === 'line') {
+        const ln = L.polyline(
+          a.pts.map(([x, y]) => toLatLng(x, y)),
+          { pane: 'annot', color: a.color, weight: a.weight, dashArray: a.dash, interactive: !!a.label },
+        );
+        if (a.label) ln.bindTooltip(a.label, { sticky: true });
+        annotLayer.addLayer(ln);
+      } else if (a.kind === 'point') {
+        const mk = L.circleMarker(toLatLng(a.at[0], a.at[1]), {
+          pane: 'annot',
+          radius: 7,
+          color: a.color,
+          weight: 2.5,
+          fillColor: a.color,
+          fillOpacity: a.hollow ? 0 : 0.95,
+        }).bindTooltip(a.label, { permanent: true, direction: 'right', offset: [8, 0], className: 'annot-label' });
+        annotLayer.addLayer(mk);
+      }
+    }
+  });
+
+  // Zoom ke anotasi saat kuncinya berganti (misal pindah sub-tab).
+  $effect(() => {
+    const key = annotationKey;
+    if (!map || !key) return;
+    const list = untrack(() => annotations);
+    const pts = list.flatMap((a) => (a.kind === 'line' ? a.pts : [a.at]));
+    if (pts.length === 0) return;
+    map.fitBounds(L.latLngBounds(pts.map(([x, y]) => toLatLng(x, y))), { padding: [60, 60], maxZoom: 15 });
   });
 </script>
 
