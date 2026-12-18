@@ -9,15 +9,16 @@
 // Alternatif: OSM raster yang diwarnai lewat filter CSS (.basemap-dark, .basemap-muted).
 
 import L from 'leaflet';
+import { tr } from '../i18n';
 
 export const VECTOR_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
 
 const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const OSM_ATTR = '&copy; kontributor <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const VECTOR_ATTR =
   '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> ' +
   '&copy; <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> ' +
-  'Data dari <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
+  'Data <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
 
 /** Warna laut biru malam, sama dengan ship.skyapps.id. */
 export const SEA_COLOR = '#174468';
@@ -95,9 +96,9 @@ export function addBasemaps(m: L.Map): Basemaps {
 
   return {
     layers: {
-      'Peta biru malam (vektor)': vector,
-      'Peta gelap biru (OSM)': osmDark,
-      'Peta redup (OSM)': osmMuted,
+      [tr('Peta biru malam (vektor)', 'Night-blue map (vector)')]: vector,
+      [tr('Peta gelap biru (OSM)', 'Dark blue map (OSM)')]: osmDark,
+      [tr('Peta redup (OSM)', 'Muted map (OSM)')]: osmMuted,
     },
     isDark: (layer) => layer !== osmMuted,
   };

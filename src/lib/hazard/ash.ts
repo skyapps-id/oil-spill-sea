@@ -14,6 +14,7 @@ import type { Pt } from '../geo/geometry';
 import { utmFor, type Projection } from '../geo/projection';
 import { fbm } from '../data/noise';
 import { windBBox, windFrame, type BBox } from './grid';
+import { tr } from '../i18n';
 
 export interface Place {
   name: string;
@@ -22,7 +23,7 @@ export interface Place {
 }
 
 export const MERAPI = {
-  name: 'Gunung Merapi',
+  name: tr('Gunung Merapi', 'Mount Merapi'),
   /** Puncak, [lon, lat]. */
   vent: [110.4457, -7.5407] as Pt,
   /** Arah angin bertiup (ke mana), derajat dari utara. Angin timuran musim kemarau. */
@@ -33,11 +34,11 @@ export const MERAPI = {
 export const ASH_PLACES: Place[] = [
   { name: 'Muntilan', lonLat: [110.2925, -7.5811] },
   { name: 'Borobudur', lonLat: [110.2038, -7.6079] },
-  { name: 'Kota Magelang', lonLat: [110.2177, -7.4797] },
+  { name: tr('Kota Magelang', 'Magelang City'), lonLat: [110.2177, -7.4797] },
   { name: 'Temanggung', lonLat: [110.1767, -7.3154] },
   { name: 'Boyolali', lonLat: [110.5966, -7.53] },
   { name: 'Pakem (Sleman)', lonLat: [110.4203, -7.6667] },
-  { name: 'Kota Yogyakarta', lonLat: [110.3695, -7.7956] },
+  { name: tr('Kota Yogyakarta', 'Yogyakarta City'), lonLat: [110.3695, -7.7956] },
 ];
 
 /** Parameter Pyle: tebal di kawah (ekstrapolasi) dan laju penipisan. */

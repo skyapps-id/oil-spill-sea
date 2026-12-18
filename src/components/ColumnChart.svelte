@@ -2,6 +2,7 @@
   // Grafik S(x): satu batang per kolom grid, dari barat ke timur. Luas di bawah grafik = integralnya.
   // Saat animasi sapuan berjalan, kolom yang sudah dijumlahkan biru, kolom terakhir kuning, sisanya redup.
   import { fmtSig } from '../lib/integral/units';
+  import { tr } from '../lib/i18n';
 
   let {
     values,
@@ -42,7 +43,7 @@
   {/each}
   <line x1={P.l} x2={W - P.r} y1={y(0)} y2={y(0)} class="axis" />
   <line x1={P.l} x2={P.l} y1={P.t} y2={y(0)} class="axis" />
-  <text x={P.l} y={H - 6}>barat</text>
-  <text x={W - P.r} y={H - 6} text-anchor="end">timur · x →</text>
+  <text x={P.l} y={H - 6}>{tr('barat', 'west')}</text>
+  <text x={W - P.r} y={H - 6} text-anchor="end">{tr('timur', 'east')} · x →</text>
   <text x={4} y={10}>S(x), {unit}</text>
 </svg>

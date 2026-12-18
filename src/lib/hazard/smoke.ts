@@ -13,9 +13,10 @@ import { utmFor, type Projection } from '../geo/projection';
 import { fbm } from '../data/noise';
 import { cellCenter, sampleGrid, windBBox, windFrame, type BBox, type Grid } from './grid';
 import type { Place } from './ash';
+import { tr } from '../i18n';
 
 export const FIRE = {
-  name: 'Kebakaran lahan gambut',
+  name: tr('Kebakaran lahan gambut', 'Peatland fire'),
   /** Titik tengah bekas terbakar, [lon, lat]. */
   center: [114.08, -2.48] as Pt,
   /** Arah angin bertiup (ke mana): dari tenggara ke barat laut. */
@@ -92,11 +93,11 @@ export const burnGrid = (m: FireModel, cell: number): Grid => sampleGrid(m.depth
 
 export type Stab = 'B' | 'C' | 'D' | 'E' | 'F';
 export const STABILITY: Record<Stab, { name: string; zi: number }> = {
-  B: { name: 'B · siang terik', zi: 1500 },
-  C: { name: 'C · siang berawan', zi: 1200 },
-  D: { name: 'D · mendung / berangin', zi: 800 },
-  E: { name: 'E · malam berawan', zi: 400 },
-  F: { name: 'F · malam cerah, tenang', zi: 250 },
+  B: { name: tr('B · siang terik', 'B · sunny midday'), zi: 1500 },
+  C: { name: tr('C · siang berawan', 'C · cloudy day'), zi: 1200 },
+  D: { name: tr('D · mendung / berangin', 'D · overcast / windy'), zi: 800 },
+  E: { name: tr('E · malam berawan', 'E · cloudy night'), zi: 400 },
+  F: { name: tr('F · malam cerah, tenang', 'F · clear, calm night'), zi: 250 },
 };
 
 /** σy Briggs (pedesaan), m. x = jarak searah angin, m. */
@@ -243,11 +244,11 @@ export function crosswindProfile(src: Source[], w: Wind, origin: Pt, dist: numbe
 
 /** Kategori ISPU PM2.5 (Permen LHK P.14/2020), batas bawah µg/m³. */
 export const ISPU = [
-  { name: 'Baik', min: 0, color: '#57ab5a' },
-  { name: 'Sedang', min: 15.5, color: '#4a90d9' },
-  { name: 'Tidak sehat', min: 55.4, color: '#f2c94c' },
-  { name: 'Sangat tidak sehat', min: 150.4, color: '#e5534b' },
-  { name: 'Berbahaya', min: 250.4, color: '#b569d8' },
+  { name: tr('Baik', 'Good'), min: 0, color: '#57ab5a' },
+  { name: tr('Sedang', 'Moderate'), min: 15.5, color: '#4a90d9' },
+  { name: tr('Tidak sehat', 'Unhealthy'), min: 55.4, color: '#f2c94c' },
+  { name: tr('Sangat tidak sehat', 'Very unhealthy'), min: 150.4, color: '#e5534b' },
+  { name: tr('Berbahaya', 'Hazardous'), min: 250.4, color: '#b569d8' },
 ];
 export function ispuOf(c: number) {
   let cat = ISPU[0];

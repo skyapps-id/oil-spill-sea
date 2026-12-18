@@ -18,6 +18,7 @@
 </script>
 
 <script lang="ts">
+  import { EN, tr } from '../lib/i18n';
   // Layar pembuka: apa aplikasi ini, tiga skenario, dan cara memakainya.
   // Muncul sekali di kunjungan pertama; bisa dibuka lagi lewat tombol "?" di header.
   let {
@@ -35,24 +36,33 @@
   const CARDS: { id: Hazard; title: string; place: string; math: string; learn: string }[] = [
     {
       id: 'minyak',
-      title: 'Tumpahan minyak',
-      place: 'Teluk Jakarta',
+      title: tr('Tumpahan minyak', 'Oil spill'),
+      place: tr('Teluk Jakarta', 'Jakarta Bay'),
       math: '∬ h(x, y) dA',
-      learn: 'Volume minyak dari tebal × luas, jumlah Riemann 2D, model kebocoran, titik pusat, dan fluks boom.',
+      learn: tr(
+        'Volume minyak dari tebal × luas, jumlah Riemann 2D, model kebocoran, titik pusat, dan fluks boom.',
+        'Oil volume from thickness × area, 2D Riemann sums, a leak model, the centroid, and flux through a boom.',
+      ),
     },
     {
       id: 'abu',
-      title: 'Abu vulkanik',
-      place: 'Gunung Merapi',
+      title: tr('Abu vulkanik', 'Volcanic ash'),
+      place: tr('Gunung Merapi', 'Mount Merapi'),
       math: '∫ 2πr h(r) dr',
-      learn: 'Volume abu letusan, rumus Pyle, koordinat polar untuk radius bahaya, dan beban abu di atap.',
+      learn: tr(
+        'Volume abu letusan, rumus Pyle, koordinat polar untuk radius bahaya, dan beban abu di atap.',
+        'Eruption ash volume, the Pyle formula, polar coordinates for the hazard radius, and ash load on roofs.',
+      ),
     },
     {
       id: 'asap',
-      title: 'Asap karhutla',
-      place: 'Kalimantan Tengah',
+      title: tr('Asap karhutla', 'Wildfire smoke'),
+      place: tr('Kalimantan Tengah', 'Central Kalimantan'),
       math: '(1/T) ∫ c(t) dt',
-      learn: 'Massa gambut yang terbakar, sebaran asap model Gaussian, dan paparan harian sebagai nilai rata-rata.',
+      learn: tr(
+        'Massa gambut yang terbakar, sebaran asap model Gaussian, dan paparan harian sebagai nilai rata-rata.',
+        'Mass of burned peat, smoke spread with a Gaussian plume model, and daily exposure as an average value.',
+      ),
     },
   ];
 
@@ -76,15 +86,21 @@
   }}
 >
   <div class="box">
-    <button class="x" aria-label="Tutup" onclick={close}>
+    <button class="x" aria-label={tr('Tutup', 'Close')} onclick={close}>
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
     </button>
     <div class="mark" aria-hidden="true">∫</div>
-    <h2 id="welcome-title">Belajar integral dari peta bencana</h2>
+    <h2 id="welcome-title">{tr('Belajar integral dari peta bencana', 'Learn integrals from a disaster map')}</h2>
     <p class="lead">
-      Integral bukan cuma rumus di papan tulis. Di sini kamu menghitung berapa liter minyak yang tumpah, berapa juta m³
-      abu yang jatuh, dan berapa banyak asap yang terhirup, langsung di atas peta, sambil melihat jumlah Riemann
-      bekerja kotak demi kotak.
+      {#if EN}
+        Integrals are more than formulas on a whiteboard. Here you work out how many liters of oil were spilled, how
+        many million m³ of ash fell, and how much smoke people breathed in, right on the map, while watching a Riemann
+        sum add up cell by cell.
+      {:else}
+        Integral bukan cuma rumus di papan tulis. Di sini kamu menghitung berapa liter minyak yang tumpah, berapa juta m³
+        abu yang jatuh, dan berapa banyak asap yang terhirup, langsung di atas peta, sambil melihat jumlah Riemann
+        bekerja kotak demi kotak.
+      {/if}
     </p>
 
     <div class="cards">
@@ -99,17 +115,28 @@
           </span>
           <span class="math">{c.math}</span>
           <span class="learn">{c.learn}</span>
-          <span class="go">Mulai →</span>
+          <span class="go">{tr('Mulai', 'Start')} →</span>
         </button>
       {/each}
     </div>
 
     <ol class="how">
-      <li><b>Pilih skenario</b> di atas, atau lewat tombol di bagian atas layar.</li>
-      <li><b>Klik peta</b> dan <b>geser slider</b>: lihat angkanya berubah.</li>
-      <li>Tekan <b>▶ Animasikan integral</b> untuk melihat penjumlahannya berjalan.</li>
+      {#if EN}
+        <li><b>Pick a scenario</b> above, or with the buttons at the top of the screen.</li>
+        <li><b>Click the map</b> and <b>drag the sliders</b>: watch the numbers change.</li>
+        <li>Press <b>▶ Animate the integral</b> to see the sum being built.</li>
+      {:else}
+        <li><b>Pilih skenario</b> di atas, atau lewat tombol di bagian atas layar.</li>
+        <li><b>Klik peta</b> dan <b>geser slider</b>: lihat angkanya berubah.</li>
+        <li>Tekan <b>▶ Animasikan integral</b> untuk melihat penjumlahannya berjalan.</li>
+      {/if}
     </ol>
-    <p class="note">Semua kejadian di aplikasi ini adalah simulasi untuk belajar, bukan data bencana nyata.</p>
+    <p class="note">
+      {tr(
+        'Semua kejadian di aplikasi ini adalah simulasi untuk belajar, bukan data bencana nyata.',
+        'Every event in this app is a simulation for learning, not real disaster data.',
+      )}
+    </p>
   </div>
 </dialog>
 

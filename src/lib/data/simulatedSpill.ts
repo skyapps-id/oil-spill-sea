@@ -17,6 +17,7 @@ import { utmFor } from '../geo/projection';
 import { ringArea, type Pt } from '../geo/geometry';
 import { THICKNESS_CLASSES } from '../integral/bonn';
 import { fbm } from './noise';
+import { tr } from '../i18n';
 
 export interface SpillProps {
   patchId: string;
@@ -91,7 +92,7 @@ function puff(o: { peakUm: number; sigmaS: number; sigmaT: number; meander: numb
 const PATCHES: PatchSpec[] = [
   {
     id: 'A',
-    name: 'Slick utama',
+    name: tr('Slick utama', 'Main slick'),
     along: 0,
     across: 0,
     sRange: [-500, 9500],
@@ -101,7 +102,7 @@ const PATCHES: PatchSpec[] = [
   },
   {
     id: 'B',
-    name: 'Slick tengah',
+    name: tr('Slick tengah', 'Middle slick'),
     along: 10600,
     across: 650,
     sRange: [-2700, 2700],
@@ -111,7 +112,7 @@ const PATCHES: PatchSpec[] = [
   },
   {
     id: 'C',
-    name: 'Kilau ujung',
+    name: tr('Kilau ujung', 'Tail sheen'),
     along: 14600,
     across: -300,
     sRange: [-2100, 2100],
@@ -195,7 +196,7 @@ export function buildScenario(): Scenario {
 
   return {
     id: 'teluk-jakarta',
-    name: 'Teluk Jakarta',
+    name: tr('Teluk Jakarta', 'Jakarta Bay'),
     source,
     driftBearingDeg,
     spill: { type: 'FeatureCollection', features },

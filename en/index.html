@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Disaster Map · Integral Calculus: learn integrals from oil spills, volcanic ash and wildfire smoke</title>
+    <meta name="description" content="Learn integral calculus with an interactive disaster map: compute the volume of an oil spill in Jakarta Bay, volcanic ash from Mount Merapi, and wildfire smoke exposure in Kalimantan with Riemann sums, step by step." />
+    <meta name="keywords" content="integral calculus, double integral, Riemann sum, learn integrals, oil spill, volcanic ash, wildfire smoke, interactive math lesson" />
+    <meta name="theme-color" content="#111b22" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23174468'/%3E%3Ctext x='16' y='24' text-anchor='middle' font-family='Times New Roman,serif' font-style='italic' font-weight='700' font-size='24' fill='%23f2c94c'%3E%E2%88%AB%3C/text%3E%3C/svg%3E" />
+
+    <!-- dua bahasa: tiap versi menunjuk dirinya (canonical) dan pasangannya (hreflang) -->
+    <link rel="canonical" href="https://oil-spill.netlify.app/en/" />
+    <link rel="alternate" hreflang="id" href="https://oil-spill.netlify.app/" />
+    <link rel="alternate" hreflang="en" href="https://oil-spill.netlify.app/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://oil-spill.netlify.app/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Disaster Map · Integral Calculus" />
+    <meta property="og:title" content="Disaster Map · Integral Calculus" />
+    <meta property="og:description" content="Work out liters of oil, millions of m³ of ash and smoke exposure with integrals, right on the map. Watch a Riemann sum add up cell by cell." />
+    <meta property="og:url" content="https://oil-spill.netlify.app/en/" />
+    <meta property="og:image" content="https://oil-spill.netlify.app/og-en.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="id_ID" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Disaster Map · Integral Calculus" />
+    <meta name="twitter:description" content="Work out liters of oil, millions of m³ of ash and smoke exposure with integrals, right on the map. Watch a Riemann sum add up cell by cell." />
+    <meta name="twitter:image" content="https://oil-spill.netlify.app/og-en.png" />
+
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "LearningResource",
+  "name": "Disaster Map · Integral Calculus",
+  "description": "Learn integral calculus with an interactive disaster map: compute the volume of an oil spill in Jakarta Bay, volcanic ash from Mount Merapi, and wildfire smoke exposure in Kalimantan with Riemann sums, step by step.",
+  "url": "https://oil-spill.netlify.app/en/",
+  "inLanguage": "en",
+  "learningResourceType": [
+    "interactive simulation",
+    "lesson"
+  ],
+  "educationalLevel": [
+    "high school",
+    "university"
+  ],
+  "teaches": "integral calculus",
+  "isAccessibleForFree": true,
+  "about": [
+    "Riemann sum",
+    "double integral",
+    "integral calculus"
+  ],
+  "audience": {
+    "@type": "EducationalAudience",
+    "educationalRole": "student"
+  },
+  "image": "https://oil-spill.netlify.app/og-en.png",
+  "translationOfWork": {
+    "@type": "LearningResource",
+    "url": "https://oil-spill.netlify.app/",
+    "inLanguage": "id"
+  }
+}
+    </script>
+    <style>
+      /* sebelum JS termuat: latar gelap yang sama, isi statis terbaca */
+      body { background: #111b22; color: #e6eef2; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      .seo { max-width: 720px; margin: 48px auto; padding: 0 16px; line-height: 1.6; }
+      .seo a { color: #f2c94c; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <!-- Isi statis untuk mesin pencari dan pembaca tanpa JavaScript; diganti aplikasi saat dimuat. -->
+      <main class="seo">
+        <h1>Learn integral calculus from a disaster map</h1>
+        <p>An interactive learning app: integrals are more than formulas on a whiteboard. Work out how many liters of oil were spilled, how many million m³ of ash fell, and how much smoke people breathed in, right on the map, while watching a Riemann sum add up cell by cell.</p>
+        <ul>
+          <li><b>Oil spill in Jakarta Bay</b>: oil volume ∬ h(x, y) dA from thickness × area, 2D Riemann sums, a leak model, the centroid, and flux through a boom.</li>
+          <li><b>Volcanic ash from Mount Merapi</b>: eruption ash volume, the Pyle formula, polar coordinates for the hazard radius, and ash load on roofs.</li>
+          <li><b>Peat fire smoke in Central Kalimantan</b>: mass of burned peat, smoke spread with a Gaussian plume model, and daily exposure as an average (1/T) ∫ c(t) dt.</li>
+        </ul>
+        <p>Every event is a simulation for education, not real disaster data.</p>
+        <noscript><p>This app needs JavaScript to show the interactive map.</p></noscript>
+        <p><a href="../" hreflang="id" lang="id">Versi Bahasa Indonesia</a></p>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

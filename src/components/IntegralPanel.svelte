@@ -12,6 +12,7 @@
   import Formula from './Formula.svelte';
   import AnimatedNumber from './AnimatedNumber.svelte';
   import BeginnerExplainer from './BeginnerExplainer.svelte';
+  import { EN, tr } from '../lib/i18n';
 
   let {
     patch,
@@ -211,8 +212,8 @@
 <section>
   <h2>{patch.name}{selCls ? ` · ${selCls.name}` : ''}</h2>
 
-  <div class="classes" role="group" aria-label="Pilih wilayah yang diintegralkan">
-    <button class:on={classId === null} onclick={() => onclass(null)}>Semua kelas</button>
+  <div class="classes" role="group" aria-label={tr('Pilih wilayah yang diintegralkan', 'Choose the region to integrate')}>
+    <button class:on={classId === null} onclick={() => onclass(null)}>{tr('Semua kelas', 'All classes')}</button>
     {#each patch.rings as r (r.cls.id)}
       <button class:on={classId === r.cls.id} onclick={() => onclass(r.cls.id)} title={r.cls.name}>
         <span class="swatch" style:background={r.cls.color}></span>{r.cls.name.split(' (')[0]}
@@ -221,44 +222,74 @@
   </div>
 
   <p class="muted">
+    {#if EN}
+      {selCls ? 'Area of this class' : 'Surface area'} {fmtArea(area)} · {fmt(wetCells(grid))} cells with oil
+      {#if selCls}· thickness {fmt(selCls.nominalUm, 2)} µm{/if}
+    {:else}
     Luas {selCls ? 'area kelas ini' : 'permukaan'} {fmtArea(area)} · {fmt(wetCells(grid))} sel berisi minyak
     {#if selCls}· tebal {fmt(selCls.nominalUm, 2)} µm{/if}
+    {/if}
   </p>
 
   <div class="counter">
-    <div class="big"><AnimatedNumber value={m3ToLiter(playing ? vPartial : vGrid)} format={(v) => fmt(v)} instant={playing} /> <small>liter</small></div>
+    <div class="big"><AnimatedNumber value={m3ToLiter(playing ? vPartial : vGrid)} format={(v) => fmt(v)} instant={playing} /> <small>{tr('liter', 'liters')}</small></div>
     <div class="muted">
-      {playing ? `kolom ${shown} dari ${grid.nx}` : `jumlah Riemann 2D, sel ${cell} m`}
+      {playing
+        ? tr(`kolom ${shown} dari ${grid.nx}`, `column ${shown} of ${grid.nx}`)
+        : tr(`jumlah Riemann 2D, sel ${cell} m`, `2D Riemann sum, ${cell} m cells`)}
     </div>
   </div>
 
   <div class="controls">
     {#if playing}
-      <button onclick={stop}>Berhenti</button>
+      <button onclick={stop}>{tr('Berhenti', 'Stop')}</button>
     {:else}
-      <button class="primary" onclick={play}>▶ Animasikan integral</button>
+      <button class="primary" onclick={play}>{tr('▶ Animasikan integral', '▶ Animate the integral')}</button>
     {/if}
   </div>
 
   <label>
+    {#if EN}
+      Cell size Δx = Δy: <b>{cell} m</b> ({grid.nx} × {grid.ny} cells)
+    {:else}
     Ukuran sel Δx = Δy: <b>{cell} m</b> ({grid.nx} × {grid.ny} sel)
+    {/if}
     <input type="range" min="0" max={CELL_SIZES.length - 1} step="1" bind:value={cellIdx} />
   </label>
 
-  <canvas class="raster" bind:this={rasterCanvas} aria-label="Gambar 1"></canvas>
+  <canvas class="raster" bind:this={rasterCanvas} aria-label={tr('Gambar 1', 'Figure 1')}></canvas>
   <p class="caption">
+    {#if EN}
+      <b class="fig">Figure 1 · Cell map.</b> Top view of the selected area, divided into {cell} m × {cell} m cells. Cell color = thickness class at its
+      center point. The yellow line sweeps from west to east, one column per step.
+    {:else}
     <b class="fig">Gambar 1 · Peta sel.</b> Tampak atas area yang dipilih, dibagi menjadi sel {cell} m × {cell} m. Warna sel = kelas ketebalan di titik
     tengahnya. Garis kuning menyapu dari barat ke timur, satu kolom per langkah.
+    {/if}
   </p>
-  <canvas class="graph" bind:this={graphCanvas} aria-label="Gambar 2"></canvas>
+  <canvas class="graph" bind:this={graphCanvas} aria-label={tr('Gambar 2', 'Figure 2')}></canvas>
   <p class="caption">
+    {#if EN}
+      <b class="fig">Figure 2 · S(x) chart.</b> Each bar is <b>S(x)</b>: the oil's cross-sectional area in one column (thickness × width), in m². The area under
+      this chart, Σ S(xᵢ)·Δx, is the volume.
+    {:else}
     <b class="fig">Gambar 2 · Grafik S(x).</b> Tiap batang adalah <b>S(x)</b>: luas penampang minyak di satu kolom (tebal × lebar), dalam m². Luas di bawah
     grafik ini, yaitu Σ S(xᵢ)·Δx, adalah volumenya.
+    {/if}
   </p>
 
   {#if playing && shown > 0}
     {@const i = shown - 1}
     <div class="live">
+      {#if EN}
+      <b>Column {shown} of {grid.nx}</b>
+      <div>S(x<sub>{shown}</sub>) = sum of (thickness × {cell} m) in this column = <b>{fmtSig(S[i], 3)} m²</b></div>
+      <div>
+        Column contribution = S × Δx = {fmtSig(S[i], 3)} × {cell} = <b>{fmtSig(S[i] * cell, 3)} m³</b>
+        = {fmt(m3ToLiter(S[i] * cell))} L
+      </div>
+      <div>Running total = <b>{fmt(m3ToLiter(vPartial))} L</b></div>
+      {:else}
       <b>Kolom {shown} dari {grid.nx}</b>
       <div>S(x<sub>{shown}</sub>) = jumlah (tebal × {cell} m) di kolom ini = <b>{fmtSig(S[i], 3)} m²</b></div>
       <div>
@@ -266,31 +297,37 @@
         = {fmt(m3ToLiter(S[i] * cell))} L
       </div>
       <div>Total sementara = <b>{fmt(m3ToLiter(vPartial))} L</b></div>
+      {/if}
     </div>
   {/if}
 
   <table>
     <tbody>
-      <tr><td>Jumlah Riemann Σ S(xᵢ)·Δx</td><td class="num">{fmt(vGrid, 1)} m³</td></tr>
-      <tr><td>Acuan dari luas poligon</td><td class="num">{fmt(vExact, 1)} m³</td></tr>
+      <tr><td>{tr('Jumlah Riemann Σ S(xᵢ)·Δx', 'Riemann sum Σ S(xᵢ)·Δx')}</td><td class="num">{fmt(vGrid, 1)} m³</td></tr>
+      <tr><td>{tr('Acuan dari luas poligon', 'Reference from polygon areas')}</td><td class="num">{fmt(vExact, 1)} m³</td></tr>
       <tr>
-        <td>Rentang (min–maks)</td>
+        <td>{tr('Rentang (min–maks)', 'Range (min–max)')}</td>
         <td class="num">
-          {fmt(m3ToLiter(vMin))} – {Number.isFinite(vMax) ? fmt(m3ToLiter(vMax)) : 'tanpa batas'} L
+          {fmt(m3ToLiter(vMin))} – {Number.isFinite(vMax) ? fmt(m3ToLiter(vMax)) : tr('tanpa batas', 'no limit')} L
         </td>
       </tr>
       <tr>
-        <td>Galat relatif</td>
+        <td>{tr('Galat relatif', 'Relative error')}</td>
         <td class="num" class:bad={Math.abs(relErr) > 0.05}>{relErr >= 0 ? '+' : ''}{fmt(relErr * 100, 2)} %</td>
       </tr>
-      <tr><td>Setara</td><td class="num">{fmt(m3ToBarrel(vExact), 1)} barel · {fmt(m3ToDrum(vExact), 1)} drum</td></tr>
+      <tr>
+        <td>{tr('Setara', 'Equivalent to')}</td>
+        <td class="num">{fmt(m3ToBarrel(vExact), 1)} {tr('barel', 'barrels')} · {fmt(m3ToDrum(vExact), 1)} {tr('drum', 'drums')}</td>
+      </tr>
     </tbody>
   </table>
 
-  <h3>Rentang volume per kelas · {patch.name}</h3>
+  <h3>{tr('Rentang volume per kelas', 'Volume range per class')} · {patch.name}</h3>
   <table>
     <thead>
-      <tr><th>Kelas</th><th class="num">Luas</th><th class="num">Min (L)</th><th class="num">Maks (L)</th></tr>
+      <tr>
+        <th>{tr('Kelas', 'Class')}</th><th class="num">{tr('Luas', 'Area')}</th><th class="num">Min (L)</th><th class="num">{tr('Maks (L)', 'Max (L)')}</th>
+      </tr>
     </thead>
     <tbody>
       {#each rows as r (r.cls.id)}
@@ -298,29 +335,34 @@
           <td><span class="swatch" style:background={r.cls.color}></span>{r.cls.name}</td>
           <td class="num">{fmtArea(r.exclusiveArea)}</td>
           <td class="num">{fmt(m3ToLiter(r.volumeMin))}</td>
-          <td class="num">{Number.isFinite(r.volumeMax) ? fmt(m3ToLiter(r.volumeMax)) : 'tanpa batas'}</td>
+          <td class="num">{Number.isFinite(r.volumeMax) ? fmt(m3ToLiter(r.volumeMax)) : tr('tanpa batas', 'no limit')}</td>
         </tr>
       {/each}
       <tr class="total pick" class:sel={classId === null} onclick={() => onclass(null)}>
         <td>Total</td>
         <td class="num">{fmtArea(patch.area)}</td>
         <td class="num">{fmt(m3ToLiter(vMin))}</td>
-        <td class="num">{Number.isFinite(vMax) ? fmt(m3ToLiter(vMax)) : 'tanpa batas'}</td>
+        <td class="num">{Number.isFinite(vMax) ? fmt(m3ToLiter(vMax)) : tr('tanpa batas', 'no limit')}</td>
       </tr>
     </tbody>
   </table>
   <p class="muted small">
+    {#if EN}
+      A single Bonn Agreement class can span a factor of 10, so the single numbers above use a representative thickness.
+      The continuous true color class has no upper limit.
+    {:else}
     Satu kelas Bonn Agreement bisa berbeda 10 kali lipat, jadi angka tunggal di atas memakai ketebalan wakil.
     Kelas warna asli kontinu tidak punya batas atas.
+    {/if}
   </p>
 
-  <h3>Penjelasan langkah demi langkah</h3>
-  <div class="pills" role="tablist" aria-label="Gaya penjelasan">
+  <h3>{tr('Penjelasan langkah demi langkah', 'Step-by-step explanation')}</h3>
+  <div class="pills" role="tablist" aria-label={tr('Gaya penjelasan', 'Explanation style')}>
     <button role="tab" aria-selected={explainTab === 'ringkas'} class:on={explainTab === 'ringkas'} onclick={() => (explainTab = 'ringkas')}>
-      Ringkas
+      {tr('Ringkas', 'Short')}
     </button>
     <button role="tab" aria-selected={explainTab === 'pemula'} class:on={explainTab === 'pemula'} onclick={() => (explainTab = 'pemula')}>
-      Detail (rumus)
+      {tr('Detail (rumus)', 'Detailed (formulas)')}
     </button>
   </div>
   {#if explainTab === 'pemula'}
@@ -340,36 +382,82 @@
   {:else}
   <ol class="steps">
     <li>
+      {#if EN}
+      <b>Why do you need an integral?</b> If the thickness were the same everywhere, volume would just be area × thickness. But the oil is thick
+      near the ship and gets thinner toward the edges, so the thickness <i>h</i> changes from point to point. The integral adds up
+      "small area × thickness there" over the whole region:
+      <Formula tex={String.raw`V=\iint_R h(x,y)\,dA`} />
+      {:else}
       <b>Kenapa butuh integral?</b> Kalau tebalnya sama di mana-mana, volume cukup luas × tebal. Tapi minyak tebal
       di dekat kapal dan makin tipis ke ujung, jadi tebal <i>h</i> berubah dari titik ke titik. Integral menjumlahkan
       "luas kecil × tebal di situ" untuk seluruh area:
       <Formula tex={String.raw`V=\iint_R h(x,y)\,dA`} />
+      {/if}
     </li>
     <li>
+      {#if EN}
+      <b>Split the area into cells.</b> The area is cut into {fmt(grid.nx * grid.ny)} cells of size
+      Δx = Δy = {cell} m. In each cell, the thickness is taken to be the thickness at the cell's center. The volume of one cell
+      = h × Δx × Δy. Example: a {selCls ? selCls.name.toLowerCase() : 'continuous true color class'} cell that is
+      {fmt(sampleUm, 2)} µm thick holds
+      <Formula display={false} tex={String.raw`${texNum(sampleUm * 1e-6 * cell * cell, 3)}\ \text{m}^3`} />
+      = {fmt(m3ToLiter(sampleUm * 1e-6 * cell * cell), 1)} L.
+      {:else}
       <b>Bagi area jadi sel.</b> Area dipotong menjadi {fmt(grid.nx * grid.ny)} sel berukuran
       Δx = Δy = {cell} m. Di tiap sel, tebalnya dianggap sama dengan tebal di titik tengah sel. Volume satu sel
       = h × Δx × Δy. Contoh: sel {selCls ? selCls.name.toLowerCase() : 'kelas warna asli kontinu'} setebal
       {fmt(sampleUm, 2)} µm menyimpan
       <Formula display={false} tex={String.raw`${texNum(sampleUm * 1e-6 * cell * cell, 3)}\ \text{m}^3`} />
       = {fmt(m3ToLiter(sampleUm * 1e-6 * cell * cell), 1)} L.
+      {/if}
     </li>
     <li>
+      {#if EN}
+      <b>Sum column by column (Fubini).</b> Instead of adding the cells one by one, first add up one column in the
+      north-south direction. The result is the cross-sectional area S(x), drawn as a bar in <b>Figure 2</b>:
+      <Formula tex={String.raw`S(x_i)=\sum_j h(x_i,y_j)\,\Delta y\;\approx\;\int_{y_a(x)}^{y_b(x)} h\,dy`} />
+      {:else}
       <b>Jumlahkan per kolom (Fubini).</b> Daripada menjumlah sel satu per satu, jumlahkan dulu satu kolom ke arah
       utara-selatan. Hasilnya luas penampang S(x), yang digambar sebagai batang di <b>Gambar 2</b>:
       <Formula tex={String.raw`S(x_i)=\sum_j h(x_i,y_j)\,\Delta y\;\approx\;\int_{y_a(x)}^{y_b(x)} h\,dy`} />
+      {/if}
     </li>
     <li>
+      {#if EN}
+      <b>Add up all the columns.</b> Multiply each S by the column width Δx and add them up. This is what the
+      animation does (the yellow line in <b>Figure 1</b>):
+      <Formula
+        tex={String.raw`V\approx\sum_{i=1}^{${grid.nx}} S(x_i)\,\Delta x=${texNum(vGrid, 1)}\ \text{m}^3`}
+      />
+      {:else}
       <b>Jumlahkan semua kolom.</b> Kalikan tiap S dengan lebar kolom Δx lalu jumlahkan. Inilah yang dilakukan
       animasi (garis kuning di <b>Gambar 1</b>):
       <Formula
         tex={String.raw`V\approx\sum_{i=1}^{${grid.nx}} S(x_i)\,\Delta x=${texNum(vGrid, 1)}\ \text{m}^3`}
       />
+      {/if}
     </li>
     <li>
+      {#if EN}
+      <b>Convert to liters.</b> 1 m³ = 1,000 L, so {fmt(vGrid, 1)} m³ = <b>{fmt(m3ToLiter(vGrid))} L</b>, equivalent to
+      {fmt(m3ToBarrel(vGrid), 1)} barrels or {fmt(m3ToDrum(vGrid), 1)} 200 L drums.
+      {:else}
       <b>Ubah ke liter.</b> 1 m³ = 1.000 L, jadi {fmt(vGrid, 1)} m³ = <b>{fmt(m3ToLiter(vGrid))} L</b>, setara
       {fmt(m3ToBarrel(vGrid), 1)} barel atau {fmt(m3ToDrum(vGrid), 1)} drum 200 L.
+      {/if}
     </li>
     <li>
+      {#if EN}
+      <b>Why is there a {fmt(Math.abs(relErr) * 100, 2)} % error?</b> Cells at the edge of the oil are counted either fully or not at
+      all, depending on their center point. The reference value is computed directly from the polygon area of each class:
+      <Formula
+        tex={selCls
+          ? String.raw`V_{\text{ref}}=A\cdot h=${texNum(area, 0)}\ \text{m}^2\times ${texNum(selCls.nominalUm, 2)}\times10^{-6}\ \text{m}=${texNum(vExact, 1)}\ \text{m}^3`
+          : String.raw`V_{\text{ref}}=\sum_k \big(A_k-A_{k+1}\big)\,h_k=${texNum(vExact, 1)}\ \text{m}^3`}
+      />
+      Try sliding the cell size to 25 m, 10 m, then 5 m: the error shrinks because the edge cells get narrower. That is the limit idea behind
+      the integral, Δx → 0.
+      {:else}
       <b>Kenapa ada galat {fmt(Math.abs(relErr) * 100, 2)} %?</b> Sel di tepi minyak dihitung penuh atau tidak sama
       sekali, tergantung titik tengahnya. Nilai acuan dihitung langsung dari luas poligon tiap kelas:
       <Formula
@@ -379,11 +467,18 @@
       />
       Coba geser ukuran sel ke 25 m, 10 m, lalu 5 m: galatnya mengecil karena sel di tepi makin sempit. Itulah ide limit di balik
       integral, Δx → 0.
+      {/if}
     </li>
     <li>
+      {#if EN}
+      <b>Why is there a min–max range?</b> The oil thickness is not measured directly; it is estimated from its color (Bonn
+      Agreement). A single class can span a factor of 10, for example metallic 5–50 µm. So an honest calculation
+      gives a range, not a single number.
+      {:else}
       <b>Kenapa ada rentang min–maks?</b> Tebal minyak tidak diukur langsung, tapi ditebak dari warnanya (Bonn
       Agreement). Satu kelas bisa berbeda 10 kali lipat, misalnya metalik 5–50 µm. Jadi hitungan yang jujur
       memberi rentang, bukan satu angka.
+      {/if}
     </li>
   </ol>
   {/if}

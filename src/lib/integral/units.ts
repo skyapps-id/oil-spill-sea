@@ -1,5 +1,7 @@
 // Konversi satuan yang dipakai di seluruh aplikasi.
 
+import { LOCALE } from '../i18n';
+
 export const UM_TO_M = 1e-6;
 export const M3_TO_LITER = 1000;
 /** 1 barel minyak = 158,987 L, jadi 1 m³ ≈ 6,29 barel. */
@@ -12,9 +14,9 @@ export const m3ToBarrel = (m3: number): number => m3ToLiter(m3) / LITER_PER_BARR
 export const m3ToDrum = (m3: number): number => m3ToLiter(m3) / LITER_PER_DRUM;
 
 const nf = (digits: number) =>
-  new Intl.NumberFormat('id-ID', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+  new Intl.NumberFormat(LOCALE, { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 
-/** Format angka gaya Indonesia (titik ribuan, koma desimal). */
+/** Format angka sesuai bahasa halaman (id: titik ribuan, koma desimal; en: sebaliknya). */
 export function fmt(value: number, digits = 0): string {
   if (!Number.isFinite(value)) return '—';
   return nf(digits).format(value);
@@ -24,7 +26,7 @@ export function fmt(value: number, digits = 0): string {
 export function fmtSig(value: number, sig = 3): string {
   if (!Number.isFinite(value)) return '—';
   if (value === 0) return '0';
-  return new Intl.NumberFormat('id-ID', { maximumSignificantDigits: sig }).format(value);
+  return new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: sig }).format(value);
 }
 
 export function fmtArea(m2: number): string {

@@ -2,6 +2,7 @@
   // Peta untuk skenario berbasis medan (abu vulkanik, asap): raster nilai di atas peta
   // dasar, garis/titik anotasi, kota, ikon sumber, legenda, dan popup klik.
   import L from 'leaflet';
+  import { tr } from '../lib/i18n';
   import { onMount, untrack } from 'svelte';
   import type { Pt } from '../lib/geo/geometry';
   import type { Projection } from '../lib/geo/projection';
@@ -52,8 +53,8 @@
     const [lon, lat] = proj.inverse([x, y]);
     return [lat, lon];
   };
-  const fmtLat = (v: number) => `${Math.abs(v).toFixed(5)}° ${v < 0 ? 'LS' : 'LU'}`;
-  const fmtLon = (v: number) => `${Math.abs(v).toFixed(5)}° ${v < 0 ? 'BB' : 'BT'}`;
+  const fmtLat = (v: number) => `${Math.abs(v).toFixed(5)}° ${v < 0 ? tr('LS', 'S') : tr('LU', 'N')}`;
+  const fmtLon = (v: number) => `${Math.abs(v).toFixed(5)}° ${v < 0 ? tr('BB', 'W') : tr('BT', 'E')}`;
 
   const VOLCANO_SVG = `<svg viewBox="0 0 40 32" width="40" height="32"><path d="M2 30 L15 8 Q20 4 25 8 L38 30 Z" fill="#6b5a4c" stroke="#e8d9c8" stroke-width="1.5"/><path d="M15.5 9 Q20 6 24.5 9 L22 13 Q20 11 18 13 Z" fill="#ff6a3d"/><circle cx="20" cy="3" r="2.2" fill="#bbb" opacity=".8"/></svg>`;
   const FIRE_SVG = `<svg viewBox="0 0 28 34" width="28" height="34"><path d="M14 2 C16 9 24 12 24 21 A10 10 0 0 1 4 21 C4 15 8 13 9 8 C11 12 12 13 13 13 C13 9 12 6 14 2 Z" fill="#ff7a1a" stroke="#ffd7a0" stroke-width="1.4"/><path d="M14 16 C15 20 19 21 19 25 A5 5 0 0 1 9 25 C9 22 12 20 14 16 Z" fill="#ffd34d"/></svg>`;
@@ -93,7 +94,7 @@
     }
 
     L.control
-      .layers(basemaps.layers, { Kota: placeLayer, Sumber: srcMarker }, { position: 'topright' })
+      .layers(basemaps.layers, { [tr('Kota', 'Towns')]: placeLayer, [tr('Sumber', 'Source')]: srcMarker }, { position: 'topright' })
       .addTo(m);
     L.control.scale({ metric: true, imperial: false }).addTo(m);
 
@@ -262,8 +263,8 @@
 
 <div class="wrap">
   <div class="map" bind:this={container}></div>
-  <div class="north" title="Utara">▲<br />U</div>
-  <div class="sim">SIMULASI · bukan kejadian nyata</div>
+  <div class="north" title={tr('Utara', 'North')}>▲<br />{tr('U', 'N')}</div>
+  <div class="sim">{tr('SIMULASI · bukan kejadian nyata', 'SIMULATION · not a real event')}</div>
   {#if legend}
     <div class="legend">
       <div class="title">{legend.title}</div>

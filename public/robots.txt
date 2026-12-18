@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://oil-spill.netlify.app/sitemap.xml

@@ -3,26 +3,91 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23174468'/%3E%3Ctext x='16' y='24' text-anchor='middle' font-family='Times New Roman,serif' font-style='italic' font-weight='700' font-size='24' fill='%23f2c94c'%3E%E2%88%AB%3C/text%3E%3C/svg%3E"
-    />
+    <title>Peta Bencana · Kalkulus Integral: belajar integral dari tumpahan minyak, abu vulkanik, dan asap</title>
+    <meta name="description" content="Belajar kalkulus integral lewat peta bencana interaktif: hitung volume tumpahan minyak di Teluk Jakarta, abu vulkanik Merapi, dan paparan asap karhutla Kalimantan dengan jumlah Riemann, langkah demi langkah." />
+    <meta name="keywords" content="kalkulus integral, integral lipat dua, jumlah Riemann, belajar integral, tumpahan minyak, abu vulkanik Merapi, asap karhutla, media pembelajaran matematika" />
     <meta name="theme-color" content="#111b22" />
-    <meta
-      name="description"
-      content="Belajar kalkulus integral lewat peta bencana interaktif: volume tumpahan minyak di Teluk Jakarta, abu vulkanik Merapi, dan asap karhutla Kalimantan. Simulasi untuk pendidikan."
-    />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23174468'/%3E%3Ctext x='16' y='24' text-anchor='middle' font-family='Times New Roman,serif' font-style='italic' font-weight='700' font-size='24' fill='%23f2c94c'%3E%E2%88%AB%3C/text%3E%3C/svg%3E" />
+
+    <!-- dua bahasa: tiap versi menunjuk dirinya (canonical) dan pasangannya (hreflang) -->
+    <link rel="canonical" href="https://oil-spill.netlify.app/" />
+    <link rel="alternate" hreflang="id" href="https://oil-spill.netlify.app/" />
+    <link rel="alternate" hreflang="en" href="https://oil-spill.netlify.app/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://oil-spill.netlify.app/" />
+
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Peta Bencana · Kalkulus Integral" />
     <meta property="og:title" content="Peta Bencana · Kalkulus Integral" />
-    <meta
-      property="og:description"
-      content="Hitung liter minyak, juta m³ abu, dan paparan asap dengan integral, langsung di atas peta. Jumlah Riemann bekerja kotak demi kotak."
-    />
+    <meta property="og:description" content="Hitung liter minyak, juta m³ abu, dan paparan asap dengan integral, langsung di atas peta. Jumlah Riemann bekerja kotak demi kotak." />
+    <meta property="og:url" content="https://oil-spill.netlify.app/" />
+    <meta property="og:image" content="https://oil-spill.netlify.app/og-id.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta property="og:locale" content="id_ID" />
-    <title>Peta Bencana · Kalkulus Integral</title>
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Peta Bencana · Kalkulus Integral" />
+    <meta name="twitter:description" content="Hitung liter minyak, juta m³ abu, dan paparan asap dengan integral, langsung di atas peta. Jumlah Riemann bekerja kotak demi kotak." />
+    <meta name="twitter:image" content="https://oil-spill.netlify.app/og-id.png" />
+
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "LearningResource",
+  "name": "Peta Bencana · Kalkulus Integral",
+  "description": "Belajar kalkulus integral lewat peta bencana interaktif: hitung volume tumpahan minyak di Teluk Jakarta, abu vulkanik Merapi, dan paparan asap karhutla Kalimantan dengan jumlah Riemann, langkah demi langkah.",
+  "url": "https://oil-spill.netlify.app/",
+  "inLanguage": "id",
+  "learningResourceType": [
+    "interactive simulation",
+    "lesson"
+  ],
+  "educationalLevel": [
+    "high school",
+    "university"
+  ],
+  "teaches": "kalkulus integral",
+  "isAccessibleForFree": true,
+  "about": [
+    "Riemann sum",
+    "double integral",
+    "integral calculus"
+  ],
+  "audience": {
+    "@type": "EducationalAudience",
+    "educationalRole": "student"
+  },
+  "image": "https://oil-spill.netlify.app/og-id.png",
+  "workTranslation": {
+    "@type": "LearningResource",
+    "url": "https://oil-spill.netlify.app/en/",
+    "inLanguage": "en"
+  }
+}
+    </script>
+    <style>
+      /* sebelum JS termuat: latar gelap yang sama, isi statis terbaca */
+      body { background: #111b22; color: #e6eef2; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      .seo { max-width: 720px; margin: 48px auto; padding: 0 16px; line-height: 1.6; }
+      .seo a { color: #f2c94c; }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- Isi statis untuk mesin pencari dan pembaca tanpa JavaScript; diganti aplikasi saat dimuat. -->
+      <main class="seo">
+        <h1>Belajar kalkulus integral dari peta bencana</h1>
+        <p>Aplikasi belajar interaktif: integral bukan cuma rumus di papan tulis. Hitung berapa liter minyak yang tumpah, berapa juta m³ abu yang jatuh, dan berapa banyak asap yang terhirup, langsung di atas peta, sambil melihat jumlah Riemann bekerja kotak demi kotak.</p>
+        <ul>
+          <li><b>Tumpahan minyak di Teluk Jakarta</b>: volume minyak ∬ h(x, y) dA dari tebal × luas, jumlah Riemann 2D, model kebocoran, titik pusat, dan fluks boom.</li>
+          <li><b>Abu vulkanik Gunung Merapi</b>: volume abu letusan, rumus Pyle, koordinat polar untuk radius bahaya, dan beban abu di atap.</li>
+          <li><b>Asap kebakaran gambut di Kalimantan Tengah</b>: massa gambut terbakar, sebaran asap model Gaussian, dan paparan harian sebagai nilai rata-rata (1/T) ∫ c(t) dt.</li>
+        </ul>
+        <p>Semua kejadian adalah simulasi untuk pendidikan, bukan data bencana nyata.</p>
+        <noscript><p>Aplikasi ini membutuhkan JavaScript untuk menampilkan peta interaktif.</p></noscript>
+        <p><a href="en/" hreflang="en" lang="en">English version</a></p>
+      </main>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

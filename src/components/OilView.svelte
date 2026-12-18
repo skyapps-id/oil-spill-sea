@@ -2,6 +2,7 @@
   import { buildScenario } from '../lib/data/simulatedSpill';
   import { buildPatches } from '../lib/data/patches';
   import { utmFor } from '../lib/geo/projection';
+  import { EN, tr } from '../lib/i18n';
 
   // Dibangun sekali saja, walaupun tampilan ini dibuka-tutup saat ganti skenario.
   const scenario = buildScenario();
@@ -30,9 +31,9 @@
   }
   type Tab = 'area' | 'model' | 'terapan';
   const OIL_TABS: { id: Tab; label: string }[] = [
-    { id: 'area', label: 'Volume di peta' },
-    { id: 'model', label: 'Model 1D' },
-    { id: 'terapan', label: 'Penerapan' },
+    { id: 'area', label: tr('Volume di peta', 'Volume on the map') },
+    { id: 'model', label: tr('Model 1D', '1D model') },
+    { id: 'terapan', label: tr('Penerapan', 'Applications') },
   ];
   let tab = $state<Tab>('area');
   let annotations = $state<Annotation[]>([]);
@@ -63,7 +64,7 @@
   </div>
 
   <aside class="view-aside">
-    <div class="view-tabs" role="tablist" aria-label="Pelajaran tumpahan minyak">
+    <div class="view-tabs" role="tablist" aria-label={tr('Pelajaran tumpahan minyak', 'Oil spill lessons')}>
       {#each OIL_TABS as t (t.id)}
         <button role="tab" aria-selected={tab === t.id} class:on={tab === t.id} onclick={() => (tab = t.id)}>
           {t.label}
@@ -73,15 +74,22 @@
 
     <div class="view-content" bind:this={contentEl}>
       <p class="scenario-note"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-        <span>
-        Skenario: sebuah kapal tanker bocor di Teluk Jakarta. Angin dan arus menghanyutkan minyak ke utara-timur laut,
-        membentuk tiga lapisan dengan tebal <i>h(x, y)</i> yang berbeda-beda, dari kilau tipis sampai minyak hitam pekat.
-        Berapa liter minyak yang ada di laut? Jawabannya sebuah integral. Klik peta untuk melihat tebal minyak di titik itu.</span>
+        {#if EN}
+          <span>
+          Scenario: a tanker is leaking in Jakarta Bay. Wind and currents carry the oil north-northeast, forming three
+          slicks whose thickness <i>h(x, y)</i> varies from a thin sheen to thick black oil. How many liters of oil are at
+          sea? The answer is an integral. Click the map to see the oil thickness at that point.</span>
+        {:else}
+          <span>
+          Skenario: sebuah kapal tanker bocor di Teluk Jakarta. Angin dan arus menghanyutkan minyak ke utara-timur laut,
+          membentuk tiga lapisan dengan tebal <i>h(x, y)</i> yang berbeda-beda, dari kilau tipis sampai minyak hitam pekat.
+          Berapa liter minyak yang ada di laut? Jawabannya sebuah integral. Klik peta untuk melihat tebal minyak di titik itu.</span>
+        {/if}
       </p>
       {#if tab === 'area'}
-        <h3>Patch tumpahan</h3>
+        <h3>{tr('Patch tumpahan', 'Spill patches')}</h3>
         <table class="patches">
-          <thead><tr><th>Patch</th><th class="num">Luas</th><th class="num">Volume (L)</th></tr></thead>
+          <thead><tr><th>Patch</th><th class="num">{tr('Luas', 'Area')}</th><th class="num">Volume (L)</th></tr></thead>
           <tbody>
             {#each patches as p (p.id)}
               <tr class:sel={p.id === selectedId} onclick={() => select(p.id, null)}>
@@ -95,8 +103,10 @@
 
         {#if selected}
           <p class="hint">
-            Klik baris lain di tabel untuk mengganti patch, atau klik satu warna di peta (lihat legenda di kiri bawah
-            peta, misalnya area hitam pekat) untuk menghitung kelas itu saja.
+            {tr(
+              'Klik baris lain di tabel untuk mengganti patch, atau klik satu warna di peta (lihat legenda di kiri bawah peta, misalnya area hitam pekat) untuk menghitung kelas itu saja.',
+              'Click another row in the table to switch patch, or click one color on the map (see the legend at the bottom left of the map, for example the thick black area) to compute that class only.',
+            )}
           </p>
           <IntegralPanel
             patch={selected}
@@ -106,8 +116,10 @@
           />
         {:else}
           <p class="hint">
-            Klik satu warna di peta (misalnya area hitam pekat) untuk menghitung volume kelas itu saja, atau klik
-            baris tabel di atas untuk seluruh patch.
+            {tr(
+              'Klik satu warna di peta (misalnya area hitam pekat) untuk menghitung volume kelas itu saja, atau klik baris tabel di atas untuk seluruh patch.',
+              'Click one color on the map (for example the thick black area) to compute the volume of that class only, or click a table row above for the whole patch.',
+            )}
           </p>
         {/if}
       {:else if tab === 'model'}

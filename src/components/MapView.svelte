@@ -1,5 +1,6 @@
 <script lang="ts">
   import L from 'leaflet';
+  import { tr } from '../lib/i18n';
   import { onMount, untrack } from 'svelte';
   import type { Scenario } from '../lib/data/simulatedSpill';
   import { classAt, selectionBBox, selectionVolume, type Patch } from '../lib/data/patches';
@@ -116,20 +117,23 @@
     }).addTo(m);
 
     // Kapal tanker tampak atas di titik sumber, haluan menghadap SHIP_HEADING_DEG.
-    // Ukuran mengikuti skala peta (kapal 250 m), minimal 88 px supaya tetap terlihat.
+    // Ukuran mengikuti skala peta (kapal 250 m), dijepit 88–120 px: tetap terlihat saat
+    // zoom jauh, dan tidak membengkak menutupi tumpahan saat zoom dekat.
+    const SHIP_MIN_PX = 88, SHIP_MAX_PX = 120;
     const shipIcon = (zoom: number) => {
-      const px = Math.round(Math.max(88, SHIP_LENGTH_M / metersPerPixel(slat, zoom)));
+      const real = SHIP_LENGTH_M / metersPerPixel(slat, zoom);
+      const px = Math.round(Math.min(SHIP_MAX_PX, Math.max(SHIP_MIN_PX, real)));
       return L.divIcon({ className: 'ship-icon', html: shipHtml(px, SHIP_HEADING_DEG), iconSize: [px, px] });
     };
     const sourceMarker = L.marker([slat, slon], { icon: shipIcon(m.getZoom()), keyboard: false })
-      .bindTooltip('Kapal tanker, sumber kebocoran (simulasi)')
+      .bindTooltip(tr('Kapal tanker, sumber kebocoran (simulasi)', 'Tanker, source of the leak (simulation)'))
       .addTo(m);
     m.on('zoomend', () => sourceMarker.setIcon(shipIcon(m.getZoom())));
 
     L.control
       .layers(
         basemaps.layers,
-        { 'Tumpahan (simulasi)': spillLayer, Sumber: sourceMarker },
+        { [tr('Tumpahan (simulasi)', 'Spill (simulation)')]: spillLayer, [tr('Sumber', 'Source')]: sourceMarker },
         { position: 'topright' },
       )
       .addTo(m);
@@ -148,23 +152,23 @@
     const [x, y] = proj.forward([ll.lng, ll.lat]);
     const [sx, sy] = proj.forward(scenario.source);
     const dist = Math.hypot(x - sx, y - sy);
-    let html = `<b>${fmtLat(ll.lat)} ${fmtLon(ll.lng)}</b><br>Jarak ke sumber: ${fmt(dist / 1000, 2)} km<br>`;
+    let html = `<b>${fmtLat(ll.lat)} ${fmtLon(ll.lng)}</b><br>${tr('Jarak ke sumber', 'Distance to source')}: ${fmt(dist / 1000, 2)} km<br>`;
     const hit = patches.map((p) => ({ p, c: classAt(p, x, y) })).find((h) => h.c);
     if (hit && hit.c) {
       const lo = fmt(hit.c.minUm, 2);
       const hi = hit.c.maxUm === null ? '…' : fmt(hit.c.maxUm, 0);
       html +=
-        `Kelas: <span class="swatch" style="background:${hit.c.color}"></span>${hit.c.name} (${lo}–${hi} µm)<br>` +
-        `Patch: ${hit.p.name}<br>Volume area kelas ini (nominal): ${fmt(m3ToLiter(selectionVolume(hit.p, hit.c.id)))} L`;
+        `${tr('Kelas', 'Class')}: <span class="swatch" style="background:${hit.c.color}"></span>${hit.c.name} (${lo}–${hi} µm)<br>` +
+        `Patch: ${hit.p.name}<br>${tr('Volume area kelas ini (nominal)', 'Volume of this class area (nominal)')}: ${fmt(m3ToLiter(selectionVolume(hit.p, hit.c.id)))} L`;
       onselect(hit.p.id, hit.c.id);
     } else {
-      html += '<span class="muted">Tidak ada minyak di titik ini</span>';
+      html += `<span class="muted">${tr('Tidak ada minyak di titik ini', 'No oil at this point')}</span>`;
     }
     L.popup().setLatLng(ll).setContent(html).openOn(m);
   }
 
-  const fmtLat = (v: number) => `${Math.abs(v).toFixed(5)}° ${v < 0 ? 'LS' : 'LU'}`;
-  const fmtLon = (v: number) => `${Math.abs(v).toFixed(5)}° ${v < 0 ? 'BB' : 'BT'}`;
+  const fmtLat = (v: number) => `${Math.abs(v).toFixed(5)}° ${v < 0 ? tr('LS', 'S') : tr('LU', 'N')}`;
+  const fmtLon = (v: number) => `${Math.abs(v).toFixed(5)}° ${v < 0 ? tr('BB', 'W') : tr('BT', 'E')}`;
 
   // Sorot seleksi (seluruh patch atau satu kelas); juga dijalankan ulang saat peta dasar berganti.
   $effect(() => {
@@ -264,13 +268,13 @@
 
 <div class="wrap">
   <div class="map" bind:this={container}></div>
-  <div class="north" title="Utara">▲<br />U</div>
-  <div class="sim">SIMULASI · bukan kejadian nyata</div>
+  <div class="north" title={tr('Utara', 'North')}>▲<br />{tr('U', 'N')}</div>
+  <div class="sim">{tr('SIMULASI · bukan kejadian nyata', 'SIMULATION · not a real event')}</div>
   <div class="legend">
-    <div class="title">Tebal minyak (Bonn Agreement)</div>
+    <div class="title">{tr('Tebal minyak (Bonn Agreement)', 'Oil thickness (Bonn Agreement)')}</div>
     {#each THICKNESS_CLASSES as c (c.id)}
       <div>
-        <span class="sw" style:background={c.color}></span>{c.name.replace(' (sheen/pelangi)', '')}
+        <span class="sw" style:background={c.color}></span>{c.name.replace(/ \(.*\)$/, '')}
         <span class="range">{fmt(c.minUm, 2)}{c.maxUm === null ? '+' : `–${fmt(c.maxUm)}`} µm</span>
       </div>
     {/each}
