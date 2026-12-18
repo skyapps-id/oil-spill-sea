@@ -317,7 +317,7 @@
     left: 10px;
     bottom: 34px;
     z-index: 500;
-    background: #111a;
+    background: #1a2730d9;
     backdrop-filter: blur(4px);
     border: 1px solid var(--line);
     border-radius: 6px;

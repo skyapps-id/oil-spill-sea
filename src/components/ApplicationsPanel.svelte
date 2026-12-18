@@ -931,7 +931,7 @@
     stroke: #8b9aa6;
   }
   .chart .gridline {
-    stroke: #2b3640;
+    stroke: #2e4350;
   }
   .chart .tick {
     fill: #8b9aa6;

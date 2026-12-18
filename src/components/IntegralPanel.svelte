@@ -10,6 +10,7 @@
   import { THICKNESS_CLASSES } from '../lib/integral/bonn';
   import { fmt, fmtArea, fmtSig, m3ToBarrel, m3ToDrum, m3ToLiter, umToM } from '../lib/integral/units';
   import Formula from './Formula.svelte';
+  import AnimatedNumber from './AnimatedNumber.svelte';
   import BeginnerExplainer from './BeginnerExplainer.svelte';
 
   let {
@@ -189,7 +190,7 @@
     ctx.fillText('0', pad.l - 12, h - pad.b);
     ctx.fillText('x →', w - 28, h - 6);
     ctx.fillText('S(x)', 2, h / 2);
-    ctx.strokeStyle = '#2b3640';
+    ctx.strokeStyle = '#2e4350';
     line(ctx, pad.l, pad.t, pad.l, h - pad.b);
     line(ctx, pad.l, h - pad.b, w - pad.r, h - pad.b);
     for (let i = 0; i < Math.min(k, s.length); i++) {
@@ -225,7 +226,7 @@
   </p>
 
   <div class="counter">
-    <div class="big">{fmt(m3ToLiter(playing ? vPartial : vGrid))} <small>liter</small></div>
+    <div class="big"><AnimatedNumber value={m3ToLiter(playing ? vPartial : vGrid)} format={(v) => fmt(v)} instant={playing} /> <small>liter</small></div>
     <div class="muted">
       {playing ? `kolom ${shown} dari ${grid.nx}` : `jumlah Riemann 2D, sel ${cell} m`}
     </div>

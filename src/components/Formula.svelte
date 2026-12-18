@@ -18,7 +18,17 @@
 <span class="formula" class:block={display} bind:this={el}>{tex}</span>
 
 <style>
+  /* rumus sebaris yang lebih panjang dari layar digeser sendiri, tidak melebarkan halaman */
+  .formula:not(.block) {
+    display: inline-block;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    vertical-align: middle;
+    padding: 2px 0;
+  }
   .formula.block {
+    max-width: 100%;
     display: block;
     overflow-x: auto;
     padding: 4px 0;

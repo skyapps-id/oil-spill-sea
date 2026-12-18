@@ -109,7 +109,7 @@
     }
     ctx.stroke();
 
-    ctx.strokeStyle = '#2b3640';
+    ctx.strokeStyle = '#2e4350';
     ctx.beginPath();
     ctx.moveTo(pad.l, pad.t);
     ctx.lineTo(pad.l, h - pad.b);

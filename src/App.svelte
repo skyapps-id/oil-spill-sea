@@ -2,8 +2,8 @@
   import OilView, { OIL_LABEL } from './components/OilView.svelte';
   import AshView, { ASH_LABEL } from './components/AshView.svelte';
   import SmokeView, { SMOKE_LABEL } from './components/SmokeView.svelte';
-
-  type Hazard = 'minyak' | 'abu' | 'asap';
+  import Welcome, { introSeen, type Hazard } from './components/Welcome.svelte';
+  import { fade } from 'svelte/transition';
   // Ikon garis (gaya Lucide): tetes minyak, gunung, api.
   const ICONS: Record<Hazard, string> = {
     minyak: 'M12 2.7l5.7 5.7a8 8 0 1 1-11.3 0z',
@@ -27,13 +27,16 @@
     history.replaceState(null, '', target);
   });
   const current = $derived(HAZARDS.find((z) => z.id === hazard)!);
+
+  // Layar pembuka hanya otomatis di kunjungan pertama, dan tidak bila tautan sudah menunjuk skenario.
+  let intro = $state(!introSeen() && !location.hash);
 </script>
 
 <svelte:window onhashchange={() => (hazard = fromHash())} />
 
 <div class="app">
   <header>
-    <h1>Peta Bencana · Kalkulus Integral</h1>
+    <h1><span class="logo" aria-hidden="true">∫</span>Peta Bencana · Kalkulus Integral</h1>
     <div class="switch" role="tablist" aria-label="Skenario">
       {#each HAZARDS as z (z.id)}
         <button role="tab" aria-selected={hazard === z.id} class:on={hazard === z.id} onclick={() => (hazard = z.id)}>
@@ -43,18 +46,25 @@
       {/each}
     </div>
     <span class="scenario" title={current.place}>{current.place}</span>
+    <button class="help" aria-label="Tentang aplikasi dan cara pakai" title="Tentang aplikasi" onclick={() => (intro = true)}>
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01" /></svg>
+    </button>
   </header>
 
   {#key hazard}
-    {#if hazard === 'minyak'}
-      <OilView />
-    {:else if hazard === 'abu'}
-      <AshView />
-    {:else}
-      <SmokeView />
-    {/if}
+    <div class="stage" in:fade={{ duration: 220 }}>
+      {#if hazard === 'minyak'}
+        <OilView />
+      {:else if hazard === 'abu'}
+        <AshView />
+      {:else}
+        <SmokeView />
+      {/if}
+    </div>
   {/key}
 </div>
+
+<Welcome bind:open={intro} icons={ICONS} onpick={(h) => (hazard = h)} />
 
 <style>
   .app {
@@ -74,6 +84,41 @@
   h1 {
     margin: 0;
     font-size: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .logo {
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--accent) 16%, var(--panel-2));
+    border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+    color: var(--accent);
+    font: italic 700 19px/1 'Times New Roman', serif;
+  }
+  .help {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    flex: none;
+    border-radius: 999px;
+    color: var(--muted);
+  }
+  .help:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
   }
   .switch {
     display: flex;
@@ -136,9 +181,11 @@
     }
     h1 {
       font-size: 15px;
+      flex: 1;
     }
     .switch {
       width: 100%;
+      order: 3;
     }
     .switch button {
       flex: 1;

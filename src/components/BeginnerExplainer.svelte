@@ -507,7 +507,7 @@
     stroke: #8b9aa6;
   }
   .demo .gridline {
-    stroke: #2b3640;
+    stroke: #2e4350;
   }
   .demo .tick {
     fill: #8b9aa6;

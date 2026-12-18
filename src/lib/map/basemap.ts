@@ -1,7 +1,7 @@
 // Peta dasar bersama untuk semua skenario.
 //
-// Default: gaya vektor OpenFreeMap "dark" (daratan hampir hitam, laut abu-abu tua,
-// label abu-abu), dirender MapLibre GL di dalam Leaflet lewat plugin
+// Default: gaya vektor OpenFreeMap "dark" yang diwarnai ulang menjadi biru malam
+// (seperti ship.skyapps.id: daratan biru gelap, laut biru tua, label kebiruan), dirender MapLibre GL di dalam Leaflet lewat plugin
 // @maplibre/maplibre-gl-leaflet. Garis pantai dan label tetap tajam di semua zoom.
 // MapLibre baru diunduh setelah peta tampil; bila gagal (misal offline), lapisan
 // ini diisi OSM gelap supaya peta tidak kosong.
@@ -18,6 +18,47 @@ const VECTOR_ATTR =
   '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> ' +
   '&copy; <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> ' +
   'Data dari <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
+
+/** Warna laut biru malam, sama dengan ship.skyapps.id. */
+export const SEA_COLOR = '#174468';
+/** Warna daratan/latar biru gelap. */
+export const LAND_COLOR = '#0f1e30';
+
+/**
+ * Warnai ulang gaya "dark" OpenFreeMap menjadi palet biru malam (seperti ship.skyapps.id):
+ * daratan biru gelap, laut biru tua, jalan dan label kebiruan.
+ */
+function navyPalette(ml: import('maplibre-gl').Map) {
+  const fills: Record<string, string> = {
+    water: SEA_COLOR,
+    landcover_wood: '#12283b',
+    landuse_park: '#12283b',
+    landuse_residential: '#132539',
+    building: '#1b3049',
+    'aeroway-area': '#1b3049',
+    road_area_pier: '#16293e',
+  };
+  for (const { id, type } of ml.getStyle().layers) {
+    if (type === 'background') ml.setPaintProperty(id, 'background-color', LAND_COLOR);
+    else if (type === 'fill' && fills[id]) {
+      ml.setPaintProperty(id, 'fill-pattern', undefined);
+      ml.setPaintProperty(id, 'fill-color', fills[id]);
+    } else if (type === 'line') {
+      const c =
+        id === 'waterway'
+          ? SEA_COLOR
+          : id.startsWith('boundary')
+            ? '#4a6c8f'
+            : id.includes('casing')
+              ? LAND_COLOR
+              : '#24405c';
+      ml.setPaintProperty(id, 'line-color', c);
+    } else if (type === 'symbol') {
+      ml.setPaintProperty(id, 'text-color', '#8fb0cf');
+      ml.setPaintProperty(id, 'text-halo-color', '#0b1826');
+    }
+  }
+}
 
 export interface Basemaps {
   /** Lapisan untuk kontrol pilihan peta dasar. */
@@ -42,7 +83,11 @@ export function addBasemaps(m: L.Map): Basemaps {
   ])
     .then(([maplibre, plugin, worker]) => {
       maplibre.setWorkerUrl(worker.default);
-      vector.addLayer(plugin.maplibreGL({ style: VECTOR_STYLE_URL }));
+      const gl = plugin.maplibreGL({ style: VECTOR_STYLE_URL });
+      vector.addLayer(gl);
+      const ml = gl.getMaplibreMap();
+      if (ml.isStyleLoaded()) navyPalette(ml);
+      else ml.once('load', () => navyPalette(ml));
     })
     .catch(() => {
       vector.addLayer(L.tileLayer(OSM_URL, { maxZoom: 19, attribution: OSM_ATTR, className: 'basemap-dark' }));
@@ -50,7 +95,7 @@ export function addBasemaps(m: L.Map): Basemaps {
 
   return {
     layers: {
-      'Peta gelap (vektor)': vector,
+      'Peta biru malam (vektor)': vector,
       'Peta gelap biru (OSM)': osmDark,
       'Peta redup (OSM)': osmMuted,
     },

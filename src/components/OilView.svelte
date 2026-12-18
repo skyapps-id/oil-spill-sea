@@ -17,7 +17,6 @@
   import ApplicationsPanel from './ApplicationsPanel.svelte';
   import type { Annotation } from '../lib/map/annotations';
   import { patchVolume } from '../lib/data/patches';
-  import { THICKNESS_CLASSES } from '../lib/integral/bonn';
   import { fmt, fmtArea, m3ToLiter } from '../lib/integral/units';
 
   /** Bawaan: patch dengan volume terbesar langsung terpilih, supaya panel integral langsung tampil. */
@@ -73,6 +72,12 @@
     </div>
 
     <div class="view-content" bind:this={contentEl}>
+      <p class="scenario-note"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <span>
+        Skenario: sebuah kapal tanker bocor di Teluk Jakarta. Angin dan arus menghanyutkan minyak ke utara-timur laut,
+        membentuk tiga lapisan dengan tebal <i>h(x, y)</i> yang berbeda-beda, dari kilau tipis sampai minyak hitam pekat.
+        Berapa liter minyak yang ada di laut? Jawabannya sebuah integral. Klik peta untuk melihat tebal minyak di titik itu.</span>
+      </p>
       {#if tab === 'area'}
         <h3>Patch tumpahan</h3>
         <table class="patches">
@@ -88,19 +93,10 @@
           </tbody>
         </table>
 
-        <div class="legend">
-          {#each THICKNESS_CLASSES as c (c.id)}
-            <div>
-              <span class="swatch" style:background={c.color}></span>{c.name}
-              <span class="muted">{fmt(c.minUm, 2)}{c.maxUm === null ? '+' : `–${fmt(c.maxUm)}`} µm</span>
-            </div>
-          {/each}
-        </div>
-
         {#if selected}
           <p class="hint">
-            Klik baris lain di tabel untuk mengganti patch, atau klik satu warna di peta (misalnya area hitam pekat)
-            untuk menghitung kelas itu saja.
+            Klik baris lain di tabel untuk mengganti patch, atau klik satu warna di peta (lihat legenda di kiri bawah
+            peta, misalnya area hitam pekat) untuk menghitung kelas itu saja.
           </p>
           <IntegralPanel
             patch={selected}
@@ -141,15 +137,6 @@
   }
   .patches tr.sel td {
     color: var(--accent);
-  }
-  .legend {
-    display: grid;
-    gap: 4px;
-    font-size: 13px;
-  }
-  .legend .muted {
-    margin-left: 6px;
-    font-size: 12px;
   }
   .hint {
     color: var(--muted);

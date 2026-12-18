@@ -26,6 +26,7 @@
   import StepGuide from './StepGuide.svelte';
   import ColumnChart from './ColumnChart.svelte';
   import Formula from './Formula.svelte';
+  import AnimatedNumber from './AnimatedNumber.svelte';
   import {
     BAKU_MUTU_24H,
     concAt,
@@ -333,7 +334,7 @@
             <input type="range" min="50" max="200" step="5" bind:value={rhoPeat} />
           </label>
           <div class="counter">
-            <div class="big">{fmt((rhoPeat * volSweep) / 1e9, 2)} <small>juta ton gambut</small></div>
+            <div class="big"><AnimatedNumber value={(rhoPeat * volSweep) / 1e9} format={(v) => fmt(v, 2)} instant={sweep !== null} /> <small>juta ton gambut</small></div>
             <div class="muted">
               {sweep === null ? `∬ ρ d dA, ${fmt(burn.v.length)} sel ${BURN_CELL} m` : `kolom ${sweep} dari ${burn.nx}, barat → timur`}
             </div>
@@ -698,8 +699,11 @@
           {#if meanHits.length > 0}
             <p class="explain">
               <b>Teorema nilai rata-rata integral:</b> kalau c(t) kontinu, pasti ada saat <i>t*</i> ketika c(t*) tepat
-              sama dengan rata-ratanya. Di grafik ada {meanHits.length} saat seperti itu (titik kuning), misalnya pukul
-              {hhmm(meanHits[0])}. Rata-rata adalah tinggi persegi panjang yang luasnya sama dengan luas di bawah kurva.
+              sama dengan rata-ratanya. Di grafik kurva memotong garis c̄ {meanHits.length} kali (titik kuning), misalnya
+              pukul {hhmm(meanHits[0])}. Rata-rata adalah tinggi persegi panjang yang luasnya sama dengan luas di bawah
+              kurva. Catatan: model ini mengganti kestabilan udara secara mendadak (misalnya pukul 19.00), jadi kurvanya
+              bisa melompat. Titik kuning yang jatuh tepat di lompatan hanyalah perkiraan, karena di situ syarat
+              "kontinu" tidak terpenuhi.
             </p>
           {/if}
           {#if reportDt >= 3}
@@ -763,8 +767,10 @@
               </li>
               <li>
                 <b>Langkah 5 · Teorema nilai rata-rata</b>
-                Persegi panjang setinggi c̄ dan selebar 24 jam punya luas yang sama dengan luas di bawah kurva. Karena c(t)
-                kontinu, kurvanya pasti memotong garis c̄ paling sedikit sekali (titik kuning di Gambar 12).
+                Persegi panjang setinggi c̄ dan selebar 24 jam punya luas yang sama dengan luas di bawah kurva. Kalau c(t)
+                kontinu, kurvanya pasti memotong garis c̄ paling sedikit sekali (titik kuning di Gambar 12). Udara
+                sungguhan berubah mulus, tapi model ini mengganti kestabilan secara mendadak pada jam tertentu, sehingga
+                kurvanya bisa melompat. Teorema ini hanya berlaku untuk fungsi kontinu, jadi selalu cek syaratnya.
               </li>
               <li>
                 <b>Langkah 6 · Dosis terhirup</b>

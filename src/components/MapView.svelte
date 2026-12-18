@@ -3,7 +3,7 @@
   import { onMount, untrack } from 'svelte';
   import type { Scenario } from '../lib/data/simulatedSpill';
   import { classAt, selectionBBox, selectionVolume, type Patch } from '../lib/data/patches';
-  import { classById } from '../lib/integral/bonn';
+  import { classById, THICKNESS_CLASSES } from '../lib/integral/bonn';
   import type { Projection } from '../lib/geo/projection';
   import { fmt, m3ToLiter } from '../lib/integral/units';
   import { metersPerPixel, shipHtml, SHIP_LENGTH_M } from '../lib/map/ship';
@@ -76,7 +76,21 @@
 
   onMount(() => {
     const [slon, slat] = scenario.source;
-    const m = L.map(container, { zoomControl: true, attributionControl: true }).setView([slat + 0.04, slon + 0.01], 12);
+    const m = L.map(container, { zoomControl: true, attributionControl: true });
+    // Tampilan awal: semua patch dan kapal pas di layar, tidak tenggelam di laut kosong.
+    const [sx, sy] = proj.forward(scenario.source);
+    const xs = patches.flatMap((p) => [p.bbox.minX, p.bbox.maxX]).concat(sx);
+    const ys = patches.flatMap((p) => [p.bbox.minY, p.bbox.maxY]).concat(sy);
+    m.fitBounds(
+      L.latLngBounds([
+        toLatLng(Math.min(...xs), Math.min(...ys)),
+        toLatLng(Math.max(...xs), Math.max(...ys)),
+      ]),
+      // di layar sempit legenda menutupi sepertiga bawah peta: sisakan ruang di bawah
+      container.clientWidth < 700
+        ? { paddingTopLeft: [30, 60], paddingBottomRight: [30, 150] }
+        : { padding: [60, 60] },
+    );
 
     // Peta dasar default gelap (vektor OpenFreeMap). Inti hitam tetap terlihat karena diberi
     // tepi bercahaya; di peta redup kilau terang dan inti hitam sama-sama kontras tanpa tepi.
@@ -252,6 +266,15 @@
   <div class="map" bind:this={container}></div>
   <div class="north" title="Utara">▲<br />U</div>
   <div class="sim">SIMULASI · bukan kejadian nyata</div>
+  <div class="legend">
+    <div class="title">Tebal minyak (Bonn Agreement)</div>
+    {#each THICKNESS_CLASSES as c (c.id)}
+      <div>
+        <span class="sw" style:background={c.color}></span>{c.name.replace(' (sheen/pelangi)', '')}
+        <span class="range">{fmt(c.minUm, 2)}{c.maxUm === null ? '+' : `–${fmt(c.maxUm)}`} µm</span>
+      </div>
+    {/each}
+  </div>
   <div class="cursor">{cursor}</div>
 </div>
 
@@ -291,6 +314,49 @@
     border-radius: 4px;
     pointer-events: none;
     white-space: nowrap;
+  }
+  .legend {
+    position: absolute;
+    left: 10px;
+    bottom: 34px;
+    z-index: 500;
+    background: #1a2730d9;
+    backdrop-filter: blur(4px);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    line-height: 1.6;
+    pointer-events: none;
+  }
+  .legend .title {
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .legend .range {
+    color: var(--muted);
+    margin-left: 4px;
+    font-size: 11px;
+  }
+  .sw {
+    display: inline-block;
+    width: 18px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 6px;
+    vertical-align: -1px;
+    border: 1px solid #fff4;
+  }
+  @media (max-width: 700px) {
+    .legend {
+      font-size: 10.5px;
+      line-height: 1.45;
+      padding: 4px 8px;
+      bottom: 40px;
+    }
+    .legend .range {
+      display: none;
+    }
   }
   .cursor {
     position: absolute;

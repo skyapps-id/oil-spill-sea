@@ -44,6 +44,7 @@
   import StepGuide from './StepGuide.svelte';
   import ColumnChart from './ColumnChart.svelte';
   import Formula from './Formula.svelte';
+  import AnimatedNumber from './AnimatedNumber.svelte';
   import { ashLoad, H0_M, K_PER_M } from '../lib/hazard/ash';
   import { circle, columnIntegrals, integralAbove, linearFit } from '../lib/hazard/grid';
   import { tween } from '../lib/anim';
@@ -234,6 +235,7 @@
   // ================= Angka untuk penjelasan langkah demi langkah =================
   const A1 = isopachs[0].area; // luas isopach 1 mm, m²
   const A100 = isopachs[isopachs.length - 1].area; // luas isopach 100 mm, m²
+  const vIn1 = integralAbove(fine, 0.001); // abu di dalam isopach 1 mm, m³
   /** Pencocokan "tangan" dari dua isopach saja (1 mm dan 100 mm). */
   const kHand = Math.log(100 / 1) / (Math.sqrt(A1) - Math.sqrt(A100)); // per m
   const h0Hand = 0.001 * Math.exp(kHand * Math.sqrt(A1)); // m
@@ -242,7 +244,8 @@
   const kb1 = kFit * Math.sqrt(A1);
   const fracInside1mm = 1 - (1 + kb1) * Math.exp(-kb1);
   const maxCol = $derived(Math.max(...cols));
-  const ringR = $derived(profile.r[rIdx]);
+  /** Titik tengah cincin terakhir, sama dengan yang dipakai radialProfile. */
+  const ringR = $derived((rIdx + 0.5) * profile.dr);
   const ringH = $derived(profile.hMean[rIdx]);
   const ringV = $derived(2 * Math.PI * ringR * ringH * profile.dr);
   const aDry = $derived(areaAbove(fine, loadStar / 1000));
@@ -319,7 +322,7 @@
             <input type="range" min="0" max={CELLS.length - 1} step="1" bind:value={cellIdx} />
           </label>
           <div class="counter">
-            <div class="big">{juta(vSweep, 2)} <small>m³ abu</small></div>
+            <div class="big"><AnimatedNumber value={vSweep} format={(v) => juta(v, 2)} instant={sweep !== null} /> <small>m³ abu</small></div>
             <div class="muted">
               {sweep === null ? `jumlah Riemann 2D, ${fmt(g.v.length)} sel` : `kolom ${sweep} dari ${g.nx}, barat → timur`}
             </div>
@@ -343,7 +346,8 @@
           <p class="caption">
             <b class="fig">Gambar 7 · Grafik S(x).</b> Tiap batang adalah <b>S(x)</b>: luas penampang abu di satu kolom
             utara–selatan (tebal × lebar sel, dijumlahkan), dalam m². Luas di bawah grafik ini, yaitu Σ S(xᵢ)·Δx, adalah
-            volumenya. Batang tertinggi ada di kolom yang melewati Muntilan dan kawah, tempat abu paling tebal.
+            volumenya. Batang tertinggi ada di kolom tepat di sebelah barat kawah, tempat abu paling tebal. Makin ke barat
+            batangnya memendek: endapan memang melebar, tapi tebalnya turun lebih cepat.
           </p>
           <div class="calc">
             <div>ΔA = {fmt(cell)} m × {fmt(cell)} m = {fmt(cell * cell)} m²</div>
@@ -446,7 +450,7 @@
               </li>
               <li>
                 <b>Langkah 8 · Cek apakah masuk akal</b>
-                Tebal rata-rata di dalam isopach 1 mm = V ÷ A = {fmt(vFine)} ÷ {fmt(A1)} ≈ {fmt((vFine / A1) * 1000, 1)} mm.
+                Tebal rata-rata di dalam isopach 1 mm = (abu di dalam isopach itu) ÷ luasnya = {fmt(vIn1)} ÷ {fmt(A1)} ≈ {fmt((vIn1 / A1) * 1000, 1)} mm.
                 Angka ini ada di antara 1 mm (tepi) dan {fmt(H0_M * 1000)} mm (kawah). Kalau hasil hitunganmu di luar
                 rentang itu, pasti ada yang salah.
               </li>
