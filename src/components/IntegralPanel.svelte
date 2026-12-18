@@ -314,7 +314,7 @@
   </p>
 
   <h3>Penjelasan langkah demi langkah</h3>
-  <div class="tabs" role="tablist" aria-label="Gaya penjelasan">
+  <div class="pills" role="tablist" aria-label="Gaya penjelasan">
     <button role="tab" aria-selected={explainTab === 'ringkas'} class:on={explainTab === 'ringkas'} onclick={() => (explainTab = 'ringkas')}>
       Ringkas
     </button>
@@ -459,23 +459,6 @@
   }
   .fig {
     color: var(--text, #e6edf3);
-  }
-  .tabs {
-    display: flex;
-    gap: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .tabs button {
-    border: none;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    background: none;
-    padding: 6px 12px;
-    color: var(--muted);
-  }
-  .tabs button.on {
-    color: var(--accent);
-    border-bottom-color: var(--accent);
   }
   .steps {
     margin: 0;

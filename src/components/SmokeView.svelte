@@ -23,6 +23,8 @@
 
 <script lang="ts">
   import FieldMap from './FieldMap.svelte';
+  import StepGuide from './StepGuide.svelte';
+  import ColumnChart from './ColumnChart.svelte';
   import Formula from './Formula.svelte';
   import {
     BAKU_MUTU_24H,
@@ -33,8 +35,10 @@
     ISPU,
     ispuOf,
     plumeGrid,
+    sigmaY,
     sigmaZEff,
     sourcesFromBurn,
+    SZ0,
     STABILITY,
     timeSeries,
     trapz,
@@ -43,7 +47,9 @@
     type Stab,
     type Wind,
   } from '../lib/hazard/smoke';
-  import { areaAbove } from '../lib/hazard/grid';
+  import { areaAbove, columnIntegrals, windFrame } from '../lib/hazard/grid';
+  import { tween } from '../lib/anim';
+  import { untrack } from 'svelte';
   import { burnColor, rgbaCss, smokeColor } from '../lib/map/colormap';
   import type { Annotation } from '../lib/map/annotations';
   import { fmt, fmtSig } from '../lib/integral/units';
@@ -98,8 +104,8 @@
   // ================= Paparan =================
   let placeIdx = $state(0);
   let hour = $state(6);
-  const DTS = [6, 3, 1];
-  let dtIdx = $state(2);
+  const DTS = [1, 3, 6];
+  let dtIdx = $state(0);
   const reportDt = $derived(DTS[dtIdx]);
   const BASE_BEARING = 330;
   const receptor = $derived(places[placeIdx]);
@@ -124,6 +130,47 @@
   });
   const cond = $derived(conditionsAt(hour, BASE_BEARING));
 
+  // ================= Animasi =================
+  // Emisi: sapuan barat → timur di atas peta kedalaman terbakar.
+  const burnCols = columnIntegrals(burn);
+  let sweep = $state<number | null>(null);
+  const volSweep = $derived.by(() => {
+    if (sweep === null) return burnVol;
+    let s = 0;
+    for (let i = 0; i < sweep; i++) s += burnCols[i];
+    return s;
+  });
+  // Paparan: jam berjalan 00.00 → 24.00, integral c dt dan dosis terkumpul sampai jam itu.
+  let dayPlaying = $state(false);
+  let stopAnim: (() => void) | null = null;
+  function stopAll() {
+    stopAnim?.();
+    stopAnim = null;
+    sweep = null;
+    dayPlaying = false;
+  }
+  function playSweep() {
+    stopAll();
+    sweep = 0;
+    const nx = burn.nx;
+    stopAnim = tween(6000, (f) => (sweep = Math.floor(f * nx)), () => (sweep = null));
+  }
+  function playDay() {
+    stopAll();
+    dayPlaying = true;
+    // langkah 15 menit supaya peta asap cukup dihitung ulang ±100 kali
+    stopAnim = tween(14000, (f) => (hour = Math.round(f * 96) / 4), () => (dayPlaying = false));
+  }
+  $effect(() => {
+    void tab;
+    untrack(stopAll);
+  });
+  $effect(() => () => stopAnim?.());
+  /** Indeks sampel 10 menit sampai jam yang tampil. */
+  const kNow = $derived(ts ? Math.min(ts.c.length - 1, Math.round(hour / ts.dt)) : 0);
+  const intSoFar = $derived(ts ? trapz(ts.c.slice(0, kNow + 1), ts.dt) : 0);
+  const doseSoFar = $derived(ts ? trapz(ts.c.slice(0, kNow + 1).map((c, k) => c * ts.breath[k]), ts.dt) : 0);
+
   const TW = 400,
     TH = 190,
     TP = { l: 44, r: 10, t: 14, b: 30 };
@@ -139,6 +186,12 @@
         })
       : [],
   );
+  /** Luas di bawah kurva dari 00.00 sampai jam di peta (selama animasi). */
+  const soFarPath = $derived(
+    ts && kNow > 0
+      ? `M${tx(0)},${ty(0)}` + ts.t.slice(0, kNow + 1).map((t, k) => `L${tx(t).toFixed(1)},${ty(ts.c[k]).toFixed(1)}`).join('') + `L${tx(ts.t[kNow]).toFixed(1)},${ty(0)}Z`
+      : '',
+  );
   const tTicks = $derived(niceTicks(tMax));
   function niceTicks(max: number) {
     const step = [50, 100, 200, 250, 500, 1000, 2000].find((s) => max / s <= 5) ?? 5000;
@@ -147,7 +200,7 @@
     return out;
   }
 
-  // Gambar 9: profil melintang
+  // Gambar 11: profil melintang
   const CW = 400,
     CH = 170,
     CP = { l: 44, r: 10, t: 14, b: 30 };
@@ -188,6 +241,21 @@
   });
   const focus = $derived(tab === 'emisi' ? { key: 'emisi', bounds: burnBounds } : { key: 'kota', bounds: initialBounds });
 
+  // ================= Angka untuk penjelasan langkah demi langkah =================
+  const burnCells = Math.round(burnArea / (BURN_CELL * BURN_CELL));
+  const dCenter = fire.depth(fire.center[0], fire.center[1]);
+  /** Contoh "satu sumber": seluruh Q dianggap keluar dari titik tengah api, dihitung di Palangka Raya. */
+  const one = $derived.by(() => {
+    const pr = places[0];
+    const [s, t] = windFrame(fire.center, windDeg).toST(pr.xy[0], pr.xy[1]);
+    if (s <= 0) return { name: pr.name, s, t, sy: 0, sz: 0, c: 0, real: concAt(src, wind, pr.xy[0], pr.xy[1]) };
+    const sy = sigmaY(stab, s),
+      sz = sigmaZEff(stab, s, SZ0);
+    const c = (Q / (Math.PI * u * sy * sz)) * Math.exp(-(t * t) / (2 * sy * sy)) * 1e6;
+    return { name: pr.name, s, t, sy, sz, c, real: concAt(src, wind, pr.xy[0], pr.xy[1]) };
+  });
+  const k1 = $derived(ts && reportIdx.length > 1 ? reportIdx[1] : 0);
+
   const legend = $derived(
     tab === 'emisi'
       ? {
@@ -222,26 +290,28 @@
       {raster}
       {annotations}
       {legend}
+      sweep={tab === 'emisi' ? sweep : null}
       {describe}
     />
   </div>
 
   <aside class="view-aside">
+    <div class="view-tabs" role="tablist" aria-label="Pelajaran asap kebakaran">
+      {#each TABS as s (s.id)}
+        <button role="tab" aria-selected={tab === s.id} class:on={tab === s.id} onclick={() => (tab = s.id)}>
+          {s.label}
+        </button>
+      {/each}
+    </div>
     <div class="view-content" bind:this={contentEl}>
       <section class="lesson">
-        <p class="muted">
+        <p class="scenario-note"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          <span>
           Skenario: kebakaran lahan gambut di musim kemarau, di antara Palangka Raya dan Pulang Pisau. Angin tenggara
           membawa asap ke barat laut, ke arah Palangka Raya. Kita menghitung tiga hal: berapa yang terbakar, ke mana
-          asapnya, dan berapa yang terhirup warga.
+          asapnya, dan berapa yang terhirup warga.</span>
         </p>
 
-        <div class="subs" role="tablist" aria-label="Pelajaran asap kebakaran">
-          {#each TABS as s (s.id)}
-            <button role="tab" aria-selected={tab === s.id} class:on={tab === s.id} onclick={() => (tab = s.id)}>
-              {s.label}
-            </button>
-          {/each}
-        </div>
 
         <!-- ===================== EMISI ===================== -->
         {#if tab === 'emisi'}
@@ -262,6 +332,32 @@
             Massa jenis gambut ρ: <b>{rhoPeat} kg/m³</b>
             <input type="range" min="50" max="200" step="5" bind:value={rhoPeat} />
           </label>
+          <div class="counter">
+            <div class="big">{fmt((rhoPeat * volSweep) / 1e9, 2)} <small>juta ton gambut</small></div>
+            <div class="muted">
+              {sweep === null ? `∬ ρ d dA, ${fmt(burn.v.length)} sel ${BURN_CELL} m` : `kolom ${sweep} dari ${burn.nx}, barat → timur`}
+            </div>
+          </div>
+          <div class="controls">
+            {#if sweep !== null}
+              <button onclick={stopAll}>Berhenti</button>
+            {:else}
+              <button class="primary" onclick={playSweep}>▶ Animasikan integral</button>
+            {/if}
+          </div>
+          {#if sweep !== null && sweep > 0}
+            <div class="live">
+              <b>Kolom {sweep} dari {burn.nx}</b> (garis kuning di peta)
+              <div>Sumbangan kolom = ρ · Σⱼ dᵢⱼ · ΔA = <b>{fmt((rhoPeat * burnCols[sweep - 1]) / 1e3)} ton</b></div>
+              <div>Volume terbakar sementara = <b>{fmt(volSweep / 1e6, 2)} juta m³</b></div>
+            </div>
+          {/if}
+          <ColumnChart values={burnCols.map((c) => c / BURN_CELL)} shown={sweep} unit="m²" label="Gambar 10" />
+          <p class="caption">
+            <b class="fig">Gambar 10 · Grafik S(x).</b> Tiap batang adalah <b>S(x)</b>: luas penampang gambut yang
+            terbakar di satu kolom utara–selatan (kedalaman × lebar sel, dijumlahkan), dalam m². Luas di bawah grafik =
+            Σ S(xᵢ)·Δx = volume terbakar. Dua "bukit" pada grafik adalah dua area kebakaran di peta.
+          </p>
           <div class="calc">
             <div>Luas terbakar A = {fmt(burnArea / 1e4)} ha ({fmt(burnArea / 1e6, 1)} km²) ≈ {fmt(burnArea / 1e4 / 0.714)} lapangan sepak bola</div>
             <div>∬ d dA = {fmt(burnVol / 1e6, 2)} juta m³ (sel {BURN_CELL} m)</div>
@@ -301,6 +397,55 @@
             buka tab lain: asapnya ikut menipis atau menebal. Ketidakpastian terbesar ada di kedalaman dan EF. EF PM2.5
             gambut di literatur berkisar sekitar 5–30 g/kg.
           </p>
+
+          <StepGuide>
+            {#snippet ringkas()}
+              <li><b>Ukur kedalaman terbakar</b> d(x, y) di tiap titik, misalnya dari LiDAR sebelum dan sesudah kebakaran.</li>
+              <li><b>Volume terbakar = ∬ d dA.</b> Peta dipotong jadi {fmt(burnCells)} sel {BURN_CELL} m (1 ha) yang terbakar: {fmt(burnVol / 1e6, 2)} juta m³.</li>
+              <li><b>Massa = ρ × volume:</b> {rhoPeat} × {fmt(burnVol / 1e6, 2)} juta = {fmt(peatMass / 1e9, 2)} juta ton gambut.</li>
+              <li><b>Emisi = EF × massa:</b> {efPm} g/kg × {fmt(peatMass / 1e9, 2)} juta ton = {fmt(pmTon)} ton PM2.5.</li>
+              <li><b>Laju = emisi ÷ waktu:</b> dibagi {days} hari menjadi Q = {fmt(Q)} g/s. Angka ini dipakai model asap.</li>
+            {/snippet}
+            {#snippet detail()}
+              <li>
+                <b>Langkah 1 · Yang diketahui dan ditanya</b>
+                Diketahui kedalaman terbakar d(x, y) dalam meter, massa jenis ρ (kg/m³), dan faktor emisi EF (g/kg). Ditanya
+                massa gambut M, emisi PM2.5 E, dan laju Q. Satuan: m × m² × kg/m³ = kg.
+              </li>
+              <li>
+                <b>Langkah 2 · Satu sel sebagai contoh</b>
+                Sel {BURN_CELL} m × {BURN_CELL} m = {fmt(BURN_CELL * BURN_CELL)} m² = 1 ha. Di titik api utama gambut terbakar
+                sedalam {fmt(dCenter * 100)} cm:
+                <span class="num-line">
+                  volume = {fmt(dCenter, 2)} m × {fmt(BURN_CELL * BURN_CELL)} m² = {fmt(dCenter * BURN_CELL * BURN_CELL)} m³<br />
+                  massa = {rhoPeat} × {fmt(dCenter * BURN_CELL * BURN_CELL)} = {fmt((rhoPeat * dCenter * BURN_CELL * BURN_CELL) / 1000)} ton
+                </span>
+              </li>
+              <li>
+                <b>Langkah 3 · Jumlah Riemann semua sel</b>
+                <Formula tex={String.raw`\iint_R d\,dA\approx\sum_{i=1}^{${texNum(burnCells)}} d_i\,\Delta A=${texNum(burnVol / 1e6, 2)}\ \text{juta m}^3`} />
+                Tombol ▶ Animasikan integral menjumlahkannya kolom demi kolom, dari barat ke timur. Jumlah tiap kolom
+                adalah satu batang di <b>Gambar 10</b>.
+              </li>
+              <li>
+                <b>Langkah 4 · Kedalaman rata-rata (nilai rata-rata integral)</b>
+                <Formula tex={String.raw`\bar d=\frac1A\iint_R d\,dA=\frac{${texNum(burnVol / 1e6, 2)}\times10^6\ \text{m}^3}{${texNum(burnArea / 1e6, 1)}\times10^6\ \text{m}^2}=${texNum((burnVol / burnArea) * 100, 1)}\ \text{cm}`} />
+                Kalau seluruh lahan terbakar rata sedalam {fmt((burnVol / burnArea) * 100, 1)} cm, volumenya sama.
+              </li>
+              <li>
+                <b>Langkah 5 · Konstanta keluar dari integral</b>
+                ρ dan EF dianggap sama di semua tempat:
+                <Formula tex={String.raw`E=\iint_R \text{EF}\,\rho\,d\,dA=\text{EF}\cdot\rho\iint_R d\,dA=${efPm}\ \tfrac{\text{g}}{\text{kg}}\times${texNum(peatMass / 1e9, 2)}\times10^9\ \text{kg}=${texNum(pmTon)}\ \text{ton}`} />
+                (g ÷ 10⁶ = ton.)
+              </li>
+              <li>
+                <b>Langkah 6 · Dari total ke laju</b>
+                T = {days} hari = {days} × 86.400 s = {fmt(days * 86400)} s:
+                <Formula tex={String.raw`Q=\frac{E}{T}=\frac{${texNum(pmTon)}\times10^6\ \text{g}}{${texNum(days * 86400)}\ \text{s}}=${texNum(Q)}\ \text{g/s}`} />
+                Ini laju rata-rata. Api gambut sebenarnya lebih besar siang hari (lihat tab Paparan harian).
+              </li>
+            {/snippet}
+          </StepGuide>
         {/if}
 
         <!-- ===================== SEBARAN ===================== -->
@@ -361,7 +506,7 @@
             Jarak garis dari api: <b>{distKm} km</b>
             <input type="range" min="5" max="90" step="1" bind:value={distKm} />
           </label>
-          <svg viewBox="0 0 {CW} {CH}" class="chart" role="img" aria-label="Gambar 9">
+          <svg viewBox="0 0 {CW} {CH}" class="chart" role="img" aria-label="Gambar 11">
             {#each profTicks as v (v)}
               <line x1={CP.l} x2={CW - CP.r} y1={cy(v)} y2={cy(v)} class="gridline" />
               <text x={CP.l - 4} y={cy(v) + 3} text-anchor="end">{fmt(v)}</text>
@@ -374,7 +519,7 @@
             <text x={4} y={10}>µg/m³</text>
           </svg>
           <p class="caption">
-            <b class="fig">Gambar 9 · Konsentrasi PM2.5 sepanjang garis hitung.</b> Luas di bawah kurva =
+            <b class="fig">Gambar 11 · Konsentrasi PM2.5 sepanjang garis hitung.</b> Luas di bawah kurva =
             ∫ c dy. Bentuknya lonceng, atau gabungan beberapa lonceng dari sumber yang berbeda.
           </p>
           <p class="explain">
@@ -419,6 +564,63 @@
               jadi konsentrasi di darat jauh lebih pekat.
             {/if}
           </p>
+
+          <StepGuide>
+            {#snippet ringkas()}
+              <li><b>Satu sumber membentuk lonceng Gauss</b> yang melebar searah angin (rumus c(x, y) di atas).</li>
+              <li><b>Lahan dipecah jadi {src.length} sumber</b> 1 km × 1 km. Asap di satu titik = jumlah asap dari semua sumber (superposisi).</li>
+              <li><b>Konsentrasi di kota</b> dihitung dengan memasukkan jarak searah angin dan jarak ke samping. {one.name}: {fmt(one.real)} µg/m³.</li>
+              <li><b>Kategori ISPU</b> dari angka itu, dan luas wilayah tiap kategori = ∬ 1[c &gt; batas] dA.</li>
+              <li><b>Jumlahkan sepanjang garis melintang:</b> ∫ c dy. Numerik dan rumus Gauss memberi angka yang sama.</li>
+              <li><b>σ<sub>y</sub> saling coret</b>, dan fluks total = Q: asap tidak hilang, hanya menyebar.</li>
+            {/snippet}
+            {#snippet detail()}
+              <li>
+                <b>Langkah 1 · Putar sumbu searah angin</b>
+                Supaya rumusnya sederhana, ukur jarak dari api dengan dua sumbu baru: <i>x</i> searah angin (ke {dirName(windDeg)})
+                dan <i>y</i> tegak lurus ke kanan. {one.name} ada di x = {fmt(one.s / 1000, 1)} km, y = {fmt(one.t / 1000, 1)} km.
+              </li>
+              <li>
+                <b>Langkah 2 · Lebar lonceng di jarak itu</b>
+                σ<sub>y</sub> dan σ<sub>z</sub> dibaca dari rumus empiris (Briggs) untuk kestabilan {stab}:
+                {#if one.s > 0}
+                  <span class="num-line">σy({fmt(one.s / 1000, 1)} km) = {fmt(one.sy)} m · σz = {fmt(one.sz)} m</span>
+                {:else}
+                  <span class="num-line">{one.name} ada di hulu (x ≤ 0), jadi tidak terkena asap.</span>
+                {/if}
+              </li>
+              {#if one.s > 0}
+                <li>
+                  <b>Langkah 3 · Masukkan ke rumus, anggap satu sumber</b>
+                  Seandainya seluruh Q = {fmt(Q)} g/s keluar dari satu titik di tengah api:
+                  <Formula tex={String.raw`c=\frac{${texNum(Q)}}{\pi\times${texNum(u, 1)}\times${texNum(one.sy)}\times${texNum(one.sz)}}\,e^{-(${texNum(one.t)})^2/(2\cdot${texNum(one.sy)}^2)}\times10^6=${texNum(one.c)}\ \mu\text{g/m}^3`} />
+                  (× 10⁶ untuk mengubah g/m³ ke µg/m³.)
+                </li>
+              {/if}
+              <li>
+                <b>Langkah {one.s > 0 ? 4 : 3} · Superposisi: jumlahkan semua sumber</b>
+                <Formula tex={String.raw`c(x,y)=\sum_{i=1}^{${src.length}} c_i(x,y)`} />
+                Hasil {src.length} sumber di {one.name}: <b>{fmt(one.real)} µg/m³</b>. Bedanya dari satu titik terjadi karena
+                api tersebar beberapa km, sehingga sebagian sumber lebih dekat atau lebih jauh dari sumbu angin.
+              </li>
+              <li>
+                <b>Langkah {one.s > 0 ? 5 : 4} · Integral melintang secara numerik</b>
+                Ambil titik tiap 100 m sepanjang 80 km di garis biru, lalu pakai trapesium:
+                <Formula tex={String.raw`\int c\,dy\approx\Delta y\Big[\tfrac{c_0}{2}+c_1+\dots+c_{n-1}+\tfrac{c_n}{2}\Big]=${texNum(prof.integral / 1e6, 2)}\ \text{g/m}^2`} />
+              </li>
+              <li>
+                <b>Langkah {one.s > 0 ? 6 : 5} · Integral melintang dengan rumus</b>
+                Substitusi <Formula display={false} tex={String.raw`s=y/(\sigma_y\sqrt2)`} />, jadi <Formula display={false} tex={String.raw`dy=\sigma_y\sqrt2\,ds`} />:
+                <Formula tex={String.raw`\int_{-\infty}^{\infty}e^{-y^2/(2\sigma_y^2)}dy=\sigma_y\sqrt2\int_{-\infty}^{\infty}e^{-s^2}ds=\sigma_y\sqrt{2\pi}`} />
+                Dijumlahkan untuk semua sumber: {fmtSig(cyAnalytic / 1e6, 4)} g/m². Sama dengan hasil numerik.
+              </li>
+              <li>
+                <b>Langkah {one.s > 0 ? 7 : 6} · Kekekalan massa sebagai pemeriksaan</b>
+                Kalikan dengan u dan integralkan juga ke atas (∫ e<sup>−z²/2σz²</sup> dz = σ<sub>z</sub>√(π/2)). Semua σ dan
+                u saling coret, sisanya Q = {fmt(Q)} g/s. Model yang benar harus lolos uji ini.
+              </li>
+            {/snippet}
+          </StepGuide>
         {/if}
 
         <!-- ===================== PAPARAN ===================== -->
@@ -438,15 +640,30 @@
           </div>
           <label>
             Jam di peta: <b>{hhmm(hour)}</b> · kestabilan {cond.stab}, angin {fmt(cond.u, 1)} m/s ke {dirName(cond.bearingDeg)}
-            <input type="range" min="0" max="24" step="0.5" bind:value={hour} />
+            <input type="range" min="0" max="24" step="0.25" bind:value={hour} oninput={() => dayPlaying && stopAll()} />
           </label>
+          <div class="controls">
+            {#if dayPlaying}
+              <button onclick={stopAll}>Berhenti</button>
+            {:else}
+              <button class="primary" onclick={playDay}>▶ Putar 24 jam</button>
+            {/if}
+          </div>
+          {#if dayPlaying}
+            <div class="live">
+              <b>Pukul {hhmm(hour)}</b> · PM2.5 di {receptor.name} sekarang {fmt(ts.c[kNow])} µg/m³
+              <div>Luas terkumpul ∫₀ᵗ c dt = <b>{fmt(intSoFar)} µg·jam/m³</b> (area kuning di Gambar 12)</div>
+              <div>Dosis terhirup sejauh ini = <b>{fmt(doseSoFar)} µg</b></div>
+            </div>
+          {/if}
 
-          <svg viewBox="0 0 {TW} {TH}" class="chart" role="img" aria-label="Gambar 10">
+          <svg viewBox="0 0 {TW} {TH}" class="chart" role="img" aria-label="Gambar 12">
             {#each tTicks as v (v)}
               <line x1={TP.l} x2={TW - TP.r} y1={ty(v)} y2={ty(v)} class="gridline" />
               <text x={TP.l - 4} y={ty(v) + 3} text-anchor="end">{fmt(v)}</text>
             {/each}
             {#each tsTraps as d, i (i)}<path {d} fill="#4a90b8" fill-opacity="0.35" stroke="#4a90b8" stroke-width="0.8" />{/each}
+            {#if dayPlaying && soFarPath}<path d={soFarPath} fill="#f2c94c" fill-opacity="0.35" />{/if}
             <path d={tsPath} fill="none" stroke="#f2994a" stroke-width="2" />
             <line x1={TP.l} x2={TW - TP.r} y1={ty(BAKU_MUTU_24H)} y2={ty(BAKU_MUTU_24H)} stroke="#57ab5a" stroke-dasharray="3 3" />
             <line x1={TP.l} x2={TW - TP.r} y1={ty(cMean)} y2={ty(cMean)} stroke="#f2c94c" stroke-dasharray="7 4" stroke-width="1.5" />
@@ -458,7 +675,7 @@
             <text x={4} y={10}>µg/m³</text>
           </svg>
           <p class="caption">
-            <b class="fig">Gambar 10 · PM2.5 di {receptor.name} selama 24 jam.</b> Kurva oranye = konsentrasi tiap 10
+            <b class="fig">Gambar 12 · PM2.5 di {receptor.name} selama 24 jam.</b> Kurva oranye = konsentrasi tiap 10
             menit. Trapesium biru = perkiraan dari laporan stasiun tiap {reportDt} jam. Garis kuning = rata-rata c̄, garis
             hijau = baku mutu {BAKU_MUTU_24H} µg/m³. Garis putih = jam yang tampil di peta.
           </p>
@@ -509,6 +726,60 @@
             ketika api paling besar. Udara malam yang tenang memerangkap asap dekat tanah. Integral D memberi bobot pada
             jam-jam itu sesuai laju napas.
           </p>
+
+          <StepGuide>
+            {#snippet ringkas()}
+              <li><b>Catat c(t)</b> di {receptor.name} tiap 10 menit selama 24 jam (kurva oranye).</li>
+              <li><b>Luas di bawah kurva</b> = ∫ c dt, dihitung dengan trapesium: {fmt(cMean * 24)} µg·jam/m³.</li>
+              <li><b>Rata-rata = luas ÷ 24 jam</b> = {fmt(cMean)} µg/m³ ({ispuOf(cMean).name}).</li>
+              <li><b>Bandingkan</b> dengan baku mutu {BAKU_MUTU_24H}: {fmt(cMean / BAKU_MUTU_24H, 1)} kali lipat.</li>
+              <li><b>Dosis = ∫ c × laju napas dt</b> = {fmt(dose)} µg, setara ±{fmt(cMean / UG_PER_CIGARETTE_DAY, 0)} batang rokok.</li>
+            {/snippet}
+            {#snippet detail()}
+              <li>
+                <b>Langkah 1 · Kenapa tidak dirata-rata biasa saja?</b>
+                Rata-rata angka-angka hanya adil kalau jaraknya sama dan rapat. Integral menghitung rata-rata <i>terhadap
+                waktu</i>: puncak yang berlangsung 3 jam diberi bobot 3 kali puncak yang berlangsung 1 jam.
+                <Formula tex={String.raw`\bar c=\frac{1}{24}\int_0^{24}c(t)\,dt`} />
+              </li>
+              <li>
+                <b>Langkah 2 · Satu trapesium sebagai contoh</b>
+                Laporan pukul 00.00 dan {hhmm(ts.t[k1])}: c = {fmt(ts.c[0])} dan {fmt(ts.c[k1])} µg/m³, lebar Δt = {reportDt} jam:
+                <span class="num-line">luas = (c₀ + c₁) ÷ 2 × Δt = ({fmt(ts.c[0])} + {fmt(ts.c[k1])}) ÷ 2 × {reportDt} = {fmt(((ts.c[0] + ts.c[k1]) / 2) * reportDt)} µg·jam/m³</span>
+              </li>
+              <li>
+                <b>Langkah 3 · Aturan trapesium untuk seluruh hari</b>
+                Ujung tiap trapesium dipakai dua kali (oleh trapesium kiri dan kanan), kecuali ujung pertama dan terakhir:
+                <Formula tex={String.raw`\int_0^{24}c\,dt\approx\Delta t\Big[\tfrac{c_0}{2}+c_1+\dots+c_{n-1}+\tfrac{c_n}{2}\Big]`} />
+                <span class="num-line">
+                  tiap 10 menit ({ts.c.length - 1} trapesium): {fmt(cMean * 24)} µg·jam/m³<br />
+                  tiap {reportDt} jam ({reportIdx.length - 1} trapesium): {fmt(cMeanReport * 24)} µg·jam/m³
+                </span>
+              </li>
+              <li>
+                <b>Langkah 4 · Bagi dengan 24 jam</b>
+                <span class="num-line">c̄ = {fmt(cMean * 24)} ÷ 24 = {fmt(cMean)} µg/m³ → {ispuOf(cMean).name}</span>
+                Satuan: µg·jam/m³ ÷ jam = µg/m³.
+              </li>
+              <li>
+                <b>Langkah 5 · Teorema nilai rata-rata</b>
+                Persegi panjang setinggi c̄ dan selebar 24 jam punya luas yang sama dengan luas di bawah kurva. Karena c(t)
+                kontinu, kurvanya pasti memotong garis c̄ paling sedikit sekali (titik kuning di Gambar 12).
+              </li>
+              <li>
+                <b>Langkah 6 · Dosis terhirup</b>
+                Kalikan dulu c dengan laju napas B(t), baru diintegralkan. Contoh pukul {hhmm(ts.t[kNow])}:
+                <span class="num-line">c × B = {fmt(ts.c[kNow])} µg/m³ × {fmt(ts.breath[kNow], 1)} m³/jam = {fmt(ts.c[kNow] * ts.breath[kNow])} µg/jam</span>
+                Seharian: D = ∫ c B dt = <b>{fmt(dose)} µg</b>. Tombol ▶ Putar 24 jam menunjukkan dosis ini terkumpul jam
+                demi jam.
+              </li>
+              <li>
+                <b>Langkah 7 · Ubah ke batang rokok</b>
+                Perkiraan Berkeley Earth: 22 µg/m³ selama 24 jam ≈ 1 batang:
+                <span class="num-line">{fmt(cMean)} ÷ {UG_PER_CIGARETTE_DAY} ≈ {fmt(cMean / UG_PER_CIGARETTE_DAY, 1)} batang sehari</span>
+              </li>
+            {/snippet}
+          </StepGuide>
         {/if}
       </section>
     </div>

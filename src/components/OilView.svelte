@@ -20,14 +20,22 @@
   import { THICKNESS_CLASSES } from '../lib/integral/bonn';
   import { fmt, fmtArea, m3ToLiter } from '../lib/integral/units';
 
-  let selectedId = $state<string | null>(null);
+  /** Bawaan: patch dengan volume terbesar langsung terpilih, supaya panel integral langsung tampil. */
+  const DEFAULT_ID = patches.reduce((a, p) => (patchVolume(p) > patchVolume(a) ? p : a), patches[0]).id;
+  let selectedId = $state<string | null>(DEFAULT_ID);
   /** null = seluruh patch, selain itu hanya satu kelas ketebalan (misal area hitam). */
   let selectedClassId = $state<number | null>(null);
   function select(id: string, classId: number | null) {
     selectedId = id;
     selectedClassId = classId;
   }
-  let tab = $state<'area' | 'model' | 'terapan'>('area');
+  type Tab = 'area' | 'model' | 'terapan';
+  const OIL_TABS: { id: Tab; label: string }[] = [
+    { id: 'area', label: 'Volume di peta' },
+    { id: 'model', label: 'Model 1D' },
+    { id: 'terapan', label: 'Penerapan' },
+  ];
+  let tab = $state<Tab>('area');
   let annotations = $state<Annotation[]>([]);
   let annotationKey = $state('');
   let sweepX = $state<number | null>(null);
@@ -56,11 +64,13 @@
   </div>
 
   <aside class="view-aside">
-    <nav class="view-nav">
-      <button class:active={tab === 'area'} onclick={() => (tab = 'area')}>Area di peta</button>
-      <button class:active={tab === 'model'} onclick={() => (tab = 'model')}>Model 1D</button>
-      <button class:active={tab === 'terapan'} onclick={() => (tab = 'terapan')}>Penerapan</button>
-    </nav>
+    <div class="view-tabs" role="tablist" aria-label="Pelajaran tumpahan minyak">
+      {#each OIL_TABS as t (t.id)}
+        <button role="tab" aria-selected={tab === t.id} class:on={tab === t.id} onclick={() => (tab = t.id)}>
+          {t.label}
+        </button>
+      {/each}
+    </div>
 
     <div class="view-content" bind:this={contentEl}>
       {#if tab === 'area'}
@@ -88,6 +98,10 @@
         </div>
 
         {#if selected}
+          <p class="hint">
+            Klik baris lain di tabel untuk mengganti patch, atau klik satu warna di peta (misalnya area hitam pekat)
+            untuk menghitung kelas itu saja.
+          </p>
           <IntegralPanel
             patch={selected}
             classId={selectedClassId}

@@ -46,6 +46,14 @@ export function gridIntegral(g: Grid): number {
   return s * g.cell * g.cell;
 }
 
+/** Sumbangan tiap kolom (barat → timur) ke integral: Σⱼ v(i,j)·ΔA. Jumlah semuanya = gridIntegral. */
+export function columnIntegrals(g: Grid): number[] {
+  const out = new Array<number>(g.nx).fill(0);
+  for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) out[i] += g.v[i + j * g.nx];
+  const dA = g.cell * g.cell;
+  return out.map((s) => s * dA);
+}
+
 /** Luas wilayah {f ≥ t} = ∬ 1[f ≥ t] dA. */
 export function areaAbove(g: Grid, t: number): number {
   let n = 0;

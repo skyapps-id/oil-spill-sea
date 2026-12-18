@@ -4,10 +4,13 @@
   --panel-2: #1d262e;
   --line: #2b3640;
   --text: #e3e9ee;
-  --muted: #8b9aa6;
+  --muted: #9fadb9; /* kontras ≥ 6:1 di atas panel */
   --accent: #f2c94c; /* kuning sapuan integral */
   --danger: #e5534b;
   --ok: #57ab5a;
+  --radius: 8px;
+  --focus: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
+  --ease: 160ms ease-out;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 14px;
   color: var(--text);
@@ -35,8 +38,40 @@ button {
   padding: 6px 12px;
   cursor: pointer;
 }
+button {
+  transition:
+    border-color var(--ease),
+    color var(--ease),
+    background-color var(--ease);
+}
 button:hover {
   border-color: var(--muted);
+}
+
+/* Fokus keyboard selalu terlihat; klik mouse tidak memunculkan cincin */
+button:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: 6px;
+}
+input[type='range']:focus-visible {
+  box-shadow: none;
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 button.primary {
   background: var(--accent);
@@ -47,7 +82,10 @@ button.primary {
 
 input[type='range'] {
   width: 100%;
+  height: 24px; /* area sentuh lebih besar dari jalur slider */
+  margin: 2px 0 0;
   accent-color: var(--accent);
+  cursor: pointer;
 }
 
 table {
@@ -213,16 +251,101 @@ details > summary {
   border-left: 1px solid var(--line);
   min-height: 0;
 }
-.view-nav {
+/* Tab pelajaran (level 1): menempel di atas panel, tidak ikut tergulir */
+.view-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  padding: 0 8px;
+  background: var(--panel);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: none;
+}
+.view-tabs button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  padding: 0 12px;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.view-tabs button:hover {
+  color: var(--text);
+}
+.view-tabs button.on {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* Tab bertingkat (level 2): pil */
+.pills {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 10px 14px 0;
 }
-.view-nav button.active {
+.pills button {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.pills button.on {
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel-2));
   border-color: var(--accent);
   color: var(--accent);
+  font-weight: 600;
 }
+
+/* Catatan skenario di atas pelajaran */
+.scenario-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ico {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.scenario-note .ico {
+  color: var(--accent);
+  margin-top: 1px;
+}
+
+/* Setiap slider = satu kotak kontrol, supaya jelas mana yang bisa digeser */
+.view-content label:has(> input[type='range']):not(.sliders label) {
+  display: block;
+  padding: 8px 12px 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.view-content label:has(> input[type='range']):not(.sliders label) b {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
 .view-content {
   overflow-y: auto;
   padding: 12px 14px 24px;
@@ -232,6 +355,7 @@ details > summary {
 }
 @media (max-width: 900px) {
   .view {
+    flex: none;
     grid-template-columns: 1fr;
     grid-template-rows: 55vh auto;
   }
@@ -272,11 +396,14 @@ details > summary {
   flex-wrap: wrap;
 }
 .lesson select {
+  min-height: 36px;
   background: var(--panel-2);
   color: var(--text);
   border: 1px solid var(--line);
   border-radius: 6px;
-  padding: 4px 8px;
+  padding: 0 10px;
+  font: inherit;
+  cursor: pointer;
 }
 .lesson .chips {
   display: flex;
@@ -284,8 +411,9 @@ details > summary {
   gap: 6px;
 }
 .lesson .chips button {
-  padding: 4px 10px;
-  font-size: 12.5px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
 }
 .lesson .chips button.on {
   border-color: var(--accent);
@@ -306,6 +434,86 @@ details > summary {
 }
 .lesson .explain {
   font-size: 13.5px;
+}
+/* Penjelasan langkah demi langkah (StepGuide) */
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.guide h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.guide-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  line-height: 1.55;
+  font-size: 13.5px;
+}
+.guide-steps li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+.guide-steps li > b:first-child {
+  color: var(--text);
+}
+.guide-steps.detail li > b:first-child {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--accent);
+}
+.guide-steps .num-line {
+  display: block;
+  margin-top: 4px;
+  padding: 6px 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.guide-steps .tip {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+/* Penghitung besar + tombol animasi, sama dengan tab Volume di peta (minyak) */
+.lesson .counter {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.lesson .counter .big {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.lesson .counter .big small {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.lesson .controls button {
+  min-height: 40px;
+  padding: 0 16px;
+}
+.lesson .live {
+  background: #f2c94c14;
+  border: 1px solid #f2c94c55;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
 }
 .lesson .insight {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
@@ -348,23 +556,6 @@ details > summary {
 .lesson .fig {
   color: var(--text);
 }
-.lesson .subs {
-  display: flex;
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--line);
-}
-.lesson .subs button {
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: none;
-  padding: 6px 10px;
-  color: var(--muted);
-}
-.lesson .subs button.on {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-}
 .lesson .dot {
   display: inline-block;
   width: 10px;
@@ -372,4 +563,11 @@ details > summary {
   border-radius: 50%;
   margin-right: 6px;
   vertical-align: -1px;
+}
+
+@media (max-width: 700px) {
+  .leaflet-control-attribution {
+    font-size: 9px;
+    max-width: 70%;
+  }
 }

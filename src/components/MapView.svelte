@@ -174,11 +174,16 @@
     });
   });
 
-  // Zoom ke seleksi.
+  // Zoom ke seleksi. Seleksi bawaan saat peta pertama dibuka tidak di-zoom, supaya semua patch tetap terlihat.
+  let initialSelection = true;
   $effect(() => {
     const id = selectedId;
     const cid = selectedClassId;
     if (!map) return;
+    if (initialSelection) {
+      initialSelection = false;
+      return;
+    }
     const p = patches.find((q) => q.id === id);
     if (p) {
       const b = selectionBBox(p, cid);

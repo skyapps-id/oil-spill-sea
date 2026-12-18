@@ -23,6 +23,7 @@
   import { fmt, fmtArea, fmtSig, m3ToDrum, m3ToLiter } from '../lib/integral/units';
   import type { Annotation } from '../lib/map/annotations';
   import Formula from './Formula.svelte';
+  import StepGuide from './StepGuide.svelte';
 
   let {
     scenario,
@@ -112,8 +113,8 @@
   let q0 = $state(80); // m³/jam
   let tau = $state(8); // jam
   let T = $state(24); // jam
-  const DTS = [6, 3, 2, 1, 0.5];
-  let dtIdx = $state(3);
+  const DTS = [0.5, 1, 2, 3, 6];
+  let dtIdx = $state(1);
   const dt = $derived(DTS[dtIdx]);
   const leakEx = $derived(leakExact(T, q0, tau));
   const leakNum = $derived(leakTrapezoid(T, q0, tau, dt));
@@ -181,6 +182,17 @@
     return { inside, outside };
   });
 
+  // ================= Angka untuk penjelasan langkah demi langkah =================
+  const sprayRows = $derived(
+    THICKNESS_CLASSES.filter((c) => sprayIds.includes(c.id)).map((c) => ({
+      c,
+      v: classesVolume(scoped, new Set([c.id])),
+      a: classesArea(scoped, new Set([c.id])),
+    })),
+  );
+  /** Tiga laporan pertama (t = 0, Δt, 2Δt) untuk contoh trapesium. */
+  const leakSamples = $derived([0, dt, 2 * dt].filter((t) => t <= T + 1e-9).map((t) => ({ t, q: leakRate(t, q0, tau) })));
+
   // ================= Anotasi peta =================
   $effect(() => {
     const list: Annotation[] = [];
@@ -210,11 +222,11 @@
 
 <section>
   <p class="muted">
-    Volume minyak dari tab "Area di peta" baru langkah pertama. Di lapangan, tim penanggulangan memakai integral untuk
+    Volume minyak dari tab "Volume di peta" baru langkah pertama. Di lapangan, tim penanggulangan memakai integral untuk
     pertanyaan lanjutan berikut. Semua angka berasal dari skenario simulasi.
   </p>
 
-  <div class="subs" role="tablist" aria-label="Penerapan integral">
+  <div class="pills" role="tablist" aria-label="Penerapan integral">
     {#each SUBS as s (s.id)}
       <button role="tab" aria-selected={sub === s.id} class:on={sub === s.id} onclick={() => (sub = s.id)}>
         {s.label}
@@ -270,6 +282,48 @@
       <b>Pelajaran:</b> salah menebak jenis minyak hanya menggeser hasil sekitar ±15 %, tapi salah menebak tebal bisa
       10 kali lipat. Jadi untuk hasil yang lebih teliti, yang perlu diperbaiki adalah pengukuran tebal, bukan ρ.
     </p>
+
+    <StepGuide>
+      {#snippet ringkas()}
+        <li><b>Ambil volume</b> dari tab Volume di peta: V = {fmt(vNom, 1)} m³ ({scopeName}).</li>
+        <li><b>ρ sama di mana-mana,</b> jadi keluar dari integral: ∬ ρh dA = ρ ∬ h dA = ρV.</li>
+        <li><b>Samakan satuan:</b> 1 kg/L = 1 ton/m³.</li>
+        <li><b>Kalikan:</b> {fmt(rho, 2)} × {fmt(vNom, 1)} = {fmt(massTon(vNom, rho), 1)} ton.</li>
+        <li><b>Tulis rentangnya,</b> karena tebal minyak hanya ditaksir dari warna.</li>
+      {/snippet}
+      {#snippet detail()}
+        <li>
+          <b>Langkah 1 · Massa satu sel</b>
+          Satu sel kecil seluas ΔA dengan tebal h berisi minyak sebanyak h·ΔA (m³), dan massanya ρ·h·ΔA. Jumlahkan
+          semua sel:
+          <Formula tex={String.raw`M\approx\sum_i \rho\,h_i\,\Delta A`} />
+        </li>
+        <li>
+          <b>Langkah 2 · Aturan konstanta</b>
+          ρ sama di setiap suku, jadi bisa difaktorkan keluar dari penjumlahan (sifat distributif). Hal yang sama
+          berlaku untuk integralnya:
+          <Formula tex={String.raw`\sum_i \rho\,h_i\,\Delta A=\rho\sum_i h_i\,\Delta A\;\Longrightarrow\;\iint_R\rho\,h\,dA=\rho\iint_R h\,dA=\rho V`} />
+        </li>
+        <li>
+          <b>Langkah 3 · Samakan satuan</b>
+          <span class="num-line">1 kg/L = 1 kg ÷ 0,001 m³ = 1.000 kg/m³ = 1 ton/m³</span>
+          Jadi ρ dalam kg/L bisa langsung dikalikan dengan V dalam m³, dan hasilnya dalam ton.
+        </li>
+        <li>
+          <b>Langkah 4 · Masukkan angka</b>
+          <Formula tex={String.raw`M=${texNum(rho, 2)}\ \tfrac{\text{ton}}{\text{m}^3}\times${texNum(vNom, 1)}\ \text{m}^3=${texNum(massTon(vNom, rho), 1)}\ \text{ton}`} />
+        </li>
+        <li>
+          <b>Langkah 5 · Mana yang lebih berpengaruh?</b>
+          <span class="num-line">
+            ρ 0,74 → 0,98: hasil berubah {fmt((0.98 / 0.74 - 1) * 100, 0)} %<br />
+            tebal min → maks: hasil berubah {Number.isFinite(vMax) && vMin > 0 ? `${fmt(vMax / vMin, 0)} kali lipat` : 'tanpa batas'}
+          </span>
+          Karena M = ρV, galat relatif M kira-kira sama dengan galat relatif ρ ditambah galat relatif V. Galat V jauh
+          lebih besar.
+        </li>
+      {/snippet}
+    </StepGuide>
   {/if}
 
   <!-- ===================== DISPERSAN ===================== -->
@@ -318,6 +372,55 @@
       seperti rata-rata nilai rapor, hanya saja yang dijumlahkan kontinu. Dosis rata-rata di wilayah ini sekitar
       {fmt(aSpray > 0 ? m3ToLiter(dispersantM3) / (aSpray / 1e4) : 0, 1)} L dispersan per hektar.
     </p>
+
+    <StepGuide>
+      {#snippet ringkas()}
+        <li><b>Pilih wilayah semprot:</b> hanya kelas yang cukup tebal ({sprayRows.map((r) => r.c.name.split(' (')[0]).join(', ') || 'belum ada'}).</li>
+        <li><b>Hitung volume minyak di wilayah itu:</b> ∬ h dA = {fmt(vSpray, 1)} m³.</li>
+        <li><b>Bagi dengan rasio:</b> {fmt(m3ToLiter(vSpray))} L ÷ {dor} = {fmt(m3ToLiter(dispersantM3))} L dispersan.</li>
+        <li><b>Bulatkan ke atas</b> ke drum 200 L: {fmt(Math.ceil(m3ToDrum(dispersantM3)))} drum.</li>
+        <li><b>Bonus:</b> tebal rata-rata = volume ÷ luas = {fmt(hMeanUm, 1)} µm.</li>
+      {/snippet}
+      {#snippet detail()}
+        <li>
+          <b>Langkah 1 · Daerah integrasi</b>
+          Wilayah semprot adalah gabungan beberapa kelas yang tidak saling tumpang tindih. Integral atas gabungan =
+          jumlah integral tiap bagian (sifat aditif):
+          <Formula tex={String.raw`\iint_{R_1\cup R_2} h\,dA=\iint_{R_1} h\,dA+\iint_{R_2} h\,dA`} />
+        </li>
+        <li>
+          <b>Langkah 2 · Hitung tiap kelas</b>
+          Di dalam satu kelas tebalnya dianggap rata (tebal wakil), jadi integralnya cukup luas × tebal:
+          <span class="num-line">
+            {#each sprayRows as r (r.c.id)}
+              {r.c.name.split(' (')[0]}: {fmtArea(r.a)} × {fmt(r.c.nominalUm, 2)} µm = {fmt(r.v, 1)} m³<br />
+            {:else}
+              Belum ada kelas yang dipilih.
+            {/each}
+          </span>
+        </li>
+        <li>
+          <b>Langkah 3 · Jumlahkan</b>
+          <span class="num-line">∬ h dA = {fmt(vSpray, 1)} m³ = {fmt(m3ToLiter(vSpray))} L</span>
+        </li>
+        <li>
+          <b>Langkah 4 · Konstanta 1/DOR</b>
+          Rasio 1 : {dor} artinya 1 L dispersan untuk {dor} L minyak. Konstanta ini boleh ditaruh di luar integral:
+          <Formula tex={String.raw`D=\frac{1}{${dor}}\iint_{R} h\,dA=\frac{${texNum(m3ToLiter(vSpray))}\ \text{L}}{${dor}}=${texNum(m3ToLiter(dispersantM3))}\ \text{L}`} />
+        </li>
+        <li>
+          <b>Langkah 5 · Bulatkan ke atas</b>
+          {fmt(m3ToLiter(dispersantM3))} ÷ 200 = {fmt(m3ToDrum(dispersantM3), 2)}, jadi siapkan {fmt(Math.ceil(m3ToDrum(dispersantM3)))} drum.
+          Bulatkan ke atas, bukan ke bawah: kekurangan dispersan di tengah laut lebih mahal daripada sisa satu drum.
+        </li>
+        <li>
+          <b>Langkah 6 · Nilai rata-rata</b>
+          <Formula tex={String.raw`\bar h=\frac{1}{A}\iint_R h\,dA=${texNum(hMeanUm, 1)}\ \mu\text{m}`} />
+          Angka ini selalu berada di antara tebal paling tipis dan paling tebal di wilayah itu. Ini cara cepat untuk
+          mengecek hitunganmu.
+        </li>
+      {/snippet}
+    </StepGuide>
   {/if}
 
   <!-- ===================== TITIK PUSAT ===================== -->
@@ -362,6 +465,57 @@
       minyak paling tebal ada di dekat sumber bocoran. Kalau skimmer dikirim ke tengah gambar, ia akan banyak menyedot
       kilau yang tipis.
     </p>
+
+    <StepGuide>
+      {#snippet ringkas()}
+        <li><b>Bobot tiap sel</b> = volume minyaknya, h·ΔA. Total bobot = V = {fmt(moments.m0, 1)} m³.</li>
+        <li><b>Momen</b> = posisi × bobot, dijumlahkan: ∬ x h dA dan ∬ y h dA.</li>
+        <li><b>Bagi momen dengan total bobot</b> → x̄ dan ȳ (titik kuning).</li>
+        <li><b>Bandingkan</b> dengan pusat bentuk tanpa bobot (titik putih): selisihnya {fmt(dist(cent.weighted, cent.geometric) / 1000, 2)} km.</li>
+        <li><b>Arahkan skimmer</b> {fmt(toCenter.d / 1000, 2)} km ke {toCenter.b.name} dari kapal.</li>
+      {/snippet}
+      {#snippet detail()}
+        <li>
+          <b>Langkah 1 · Rata-rata berbobot versi kecil</b>
+          Dua sel: sel A di x = 0 m berisi 3 m³, sel B di x = 100 m berisi 1 m³. Pusatnya bukan di tengah (50 m):
+          <Formula tex={String.raw`\bar x=\frac{0\cdot 3+100\cdot 1}{3+1}=25\ \text{m}`} />
+          Titik pusat tertarik ke sel yang lebih berat.
+        </li>
+        <li>
+          <b>Langkah 2 · Dari jumlah ke integral</b>
+          Dengan ribuan sel berbobot h<sub>i</sub>·ΔA:
+          <Formula tex={String.raw`\bar x=\frac{\sum x_i\,h_i\,\Delta A}{\sum h_i\,\Delta A}\;\xrightarrow{\Delta A\to0}\;\frac{\iint_R x\,h\,dA}{\iint_R h\,dA}`} />
+          ΔA ada di pembilang dan penyebut, jadi saling coret.
+        </li>
+        <li>
+          <b>Langkah 3 · Hitung tiga integral</b>
+          Dengan sel 25 m (koordinat UTM, meter):
+          <span class="num-line">
+            ∬ h dA = {fmt(moments.m0, 1)} m³<br />
+            ∬ x h dA = {fmtSig(moments.mx, 6)} m⁴<br />
+            ∬ y h dA = {fmtSig(moments.my, 6)} m⁴
+          </span>
+        </li>
+        <li>
+          <b>Langkah 4 · Bagi</b>
+          <span class="num-line">
+            x̄ = {fmtSig(moments.mx, 6)} ÷ {fmt(moments.m0, 1)} = {fmt(cent.weighted[0])} m<br />
+            ȳ = {fmtSig(moments.my, 6)} ÷ {fmt(moments.m0, 1)} = {fmt(cent.weighted[1])} m
+          </span>
+          Diubah ke lintang-bujur: {fmtLL(cent.weighted)}.
+        </li>
+        <li>
+          <b>Langkah 5 · Pusat bentuk sebagai pembanding</b>
+          Ganti bobot h dengan 1, sehingga yang dihitung hanya bentuknya:
+          <Formula tex={String.raw`\bar x_{\text{bentuk}}=\frac{\iint_R x\,dA}{\iint_R dA}`} />
+          Selisih kedua titik {fmt(dist(cent.weighted, cent.geometric))} m menunjukkan seberapa tidak rata tebal minyaknya.
+        </li>
+        <li>
+          <b>Langkah 6 · Jarak dan arah dari kapal</b>
+          <span class="num-line">jarak = √(Δx² + Δy²) = {fmt(toCenter.d)} m, arah {fmt(toCenter.b.deg)}° ({toCenter.b.name})</span>
+        </li>
+      {/snippet}
+    </StepGuide>
   {/if}
 
   <!-- ===================== TOTAL BOCORAN ===================== -->
@@ -423,7 +577,7 @@
           <td class="num">{fmt(m3ToLiter(leakNum))} L ({leakErr >= 0 ? '+' : ''}{fmt(leakErr * 100, 2)} %)</td>
         </tr>
         <tr><td>Kalau dibiarkan selamanya (T → ∞)</td><td class="num">Q₀τ = {fmt(m3ToLiter(q0 * tau))} L</td></tr>
-        <tr><td>Terlihat di laut sekarang (tab Area)</td><td class="num">{fmt(m3ToLiter(vAtSea))} L</td></tr>
+        <tr><td>Terlihat di laut sekarang (tab Volume di peta)</td><td class="num">{fmt(m3ToLiter(vAtSea))} L</td></tr>
       </tbody>
     </table>
     {#if lost > 0}
@@ -442,6 +596,62 @@
       Baris "selamanya" adalah <b>integral tak wajar</b>: batas atasnya tak hingga, tapi hasilnya tetap angka biasa,
       karena laju bocornya mengecil cukup cepat. Isi tangki memang terbatas.
     </p>
+
+    <StepGuide>
+      {#snippet ringkas()}
+        <li><b>Laju bocor melambat:</b> Q(t) = Q₀e<sup>−t/τ</sup>, dengan Q₀ = {q0} m³/jam dan τ = {tau} jam.</li>
+        <li><b>Total = luas di bawah kurva Q(t)</b> dari 0 sampai {T} jam (Gambar 5).</li>
+        <li><b>Cari antiturunan:</b> −Q₀τe<sup>−t/τ</sup>.</li>
+        <li><b>Masukkan batas:</b> Q₀τ(1 − e<sup>−T/τ</sup>) = {fmt(leakEx, 1)} m³ = {fmt(m3ToLiter(leakEx))} L.</li>
+        <li><b>Dari laporan tiap {fmt(dt, 1)} jam</b> (trapesium): {fmt(m3ToLiter(leakNum))} L, galat {fmt(Math.abs(leakErr) * 100, 2)} %.</li>
+        <li><b>Bandingkan dengan minyak di laut:</b> {lost > 0 ? `${fmt(lost * 100, 0)} % sudah hilang` : 'model bocornya terlalu kecil'}.</li>
+      {/snippet}
+      {#snippet detail()}
+        <li>
+          <b>Langkah 1 · Kenapa integral terhadap waktu?</b>
+          Dalam waktu sangat singkat dt, laju hampir tetap, jadi yang bocor = Q(t)·dt. Jumlahkan semua potongan waktu:
+          <Formula tex={String.raw`V=\int_0^T Q(t)\,dt\qquad\left[\tfrac{\text{m}^3}{\text{jam}}\cdot\text{jam}=\text{m}^3\right]`} />
+        </li>
+        <li>
+          <b>Langkah 2 · Antiturunan</b>
+          Cari F(t) yang turunannya Q(t). Coba F(t) = −Q₀τe<sup>−t/τ</sup>:
+          <Formula tex={String.raw`F'(t)=-Q_0\tau\cdot\Big(-\tfrac1\tau\Big)e^{-t/\tau}=Q_0e^{-t/\tau}=Q(t)\ \checkmark`} />
+        </li>
+        <li>
+          <b>Langkah 3 · Teorema dasar kalkulus</b>
+          <Formula tex={String.raw`\int_0^T Q\,dt=F(T)-F(0)=-Q_0\tau e^{-T/\tau}+Q_0\tau=Q_0\tau\big(1-e^{-T/\tau}\big)`} />
+        </li>
+        <li>
+          <b>Langkah 4 · Masukkan angka</b>
+          <span class="num-line">
+            T/τ = {T}/{tau} = {fmt(T / tau, 2)} → e<sup>−{fmt(T / tau, 2)}</sup> = {fmt(Math.exp(-T / tau), 4)}<br />
+            V = {q0} × {tau} × (1 − {fmt(Math.exp(-T / tau), 4)}) = {fmt(leakEx, 1)} m³ = {fmt(m3ToLiter(leakEx))} L
+          </span>
+        </li>
+        <li>
+          <b>Langkah 5 · Kalau hanya ada laporan tiap {fmt(dt, 1)} jam</b>
+          Hubungkan titik-titik laporan dengan garis lurus, lalu jumlahkan luas trapesiumnya. Laporan pertama:
+          <span class="num-line">
+            {#each leakSamples as p (p.t)}t = {fmt(p.t, 1)} jam: Q = {fmt(p.q, 1)} m³/jam<br />{/each}
+            {#if leakSamples.length > 1}
+              trapesium pertama = ({fmt(leakSamples[0].q, 1)} + {fmt(leakSamples[1].q, 1)}) ÷ 2 × {fmt(dt, 1)} = {fmt(((leakSamples[0].q + leakSamples[1].q) / 2) * dt, 1)} m³
+            {/if}
+          </span>
+          Semua trapesium dijumlahkan: {fmt(leakNum, 1)} m³. Kurvanya cekung ke atas, jadi garis lurus selalu sedikit di
+          atasnya dan trapesium sedikit <b>melebihkan</b> hasil.
+        </li>
+        <li>
+          <b>Langkah 6 · Integral tak wajar (T → ∞)</b>
+          <Formula tex={String.raw`\int_0^\infty Q\,dt=\lim_{T\to\infty}Q_0\tau\big(1-e^{-T/\tau}\big)=Q_0\tau=${texNum(q0 * tau)}\ \text{m}^3`} />
+          Setelah {T} jam, {fmt((leakEx / (q0 * tau)) * 100, 1)} % dari semua yang akan bocor sudah keluar.
+        </li>
+        <li>
+          <b>Langkah 7 · Bandingkan dua integral</b>
+          <span class="num-line">bocor (∫ Q dt) = {fmt(leakEx, 1)} m³ · di laut (∬ h dA) = {fmt(vAtSea, 1)} m³</span>
+          {#if lost > 0}Selisihnya, {fmt(lost * 100, 0)} %, adalah minyak yang menguap, larut, atau tenggelam.{:else}Minyak di laut lebih banyak daripada yang bocor, jadi parameter bocornya perlu dinaikkan.{/if}
+        </li>
+      {/snippet}
+    </StepGuide>
   {/if}
 
   <!-- ===================== BOOM ===================== -->
@@ -537,6 +747,54 @@
       Model kebocoran boom di sini sederhana: 0 % lolos di bawah 0,35 m/s, naik lurus sampai 100 % pada 0,7 m/s.
       Arus dianggap tegak lurus garis dan sama di sepanjang garis.
     </p>
+
+    <StepGuide>
+      {#snippet ringkas()}
+        <li><b>Tarik garis hitung</b> {(2 * HALF) / 1000} km melintang arah drift, {fmt(boomAlong, 1)} km dari kapal.</li>
+        <li><b>Baca tebal h(s)</b> di sepanjang garis (Gambar 6).</li>
+        <li><b>Luas penampang</b> = ∫ h ds = {fmtSig(flux.section, 3)} m².</li>
+        <li><b>Fluks = penampang × arus</b> = {fmtSig(flux.section, 3)} × {fmt(current, 2)} = {fmtSig(flux.section * current, 3)} m³/s = {fmt(perHourL(flux.section * current))} L/jam.</li>
+        <li><b>Pecah jadi tiga bagian:</b> lewat ujung kiri, lewat ujung kanan, dan menabrak boom.</li>
+        <li><b>Dari yang menabrak,</b> {fmt(leakFrac * 100, 0)} % lolos di bawah boom. Sisanya tertahan: {fmt(perHourL(flux.held))} L/jam.</li>
+      {/snippet}
+      {#snippet detail()}
+        <li>
+          <b>Langkah 1 · Apa itu fluks?</b>
+          Ambil potongan garis sepanjang ds. Dalam 1 detik arus menggeser minyak sejauh u, jadi minyak yang lewat potongan
+          itu berbentuk balok kecil: tebal h × panjang ds × geser u.
+          <Formula tex={String.raw`dF=h\,u\,ds\qquad\left[\text{m}\cdot\tfrac{\text{m}}{\text{s}}\cdot\text{m}=\tfrac{\text{m}^3}{\text{s}}\right]`} />
+        </li>
+        <li>
+          <b>Langkah 2 · Jumlah Riemann sepanjang garis</b>
+          Garis {(2 * HALF) / 1000} km dibagi menjadi {tr.s.length} potongan, Δs = {fmt(tr.ds)} m:
+          <Formula tex={String.raw`\int_a^b h\,ds\approx\sum_{k=1}^{${tr.s.length}} h(s_k)\,\Delta s=${texNum(flux.section, 2)}\ \text{m}^2`} />
+        </li>
+        <li>
+          <b>Langkah 3 · Konstanta u keluar dari integral</b>
+          Arus dianggap sama di seluruh garis:
+          <Formula tex={String.raw`F=\int_a^b h\,u\,ds=u\int_a^b h\,ds=${texNum(current, 2)}\times${texNum(flux.section, 2)}=${texNum(flux.section * current, 3)}\ \tfrac{\text{m}^3}{\text{s}}`} />
+        </li>
+        <li>
+          <b>Langkah 4 · Ubah ke liter per jam</b>
+          <span class="num-line">1 m³/s = 1.000 L × 3.600 s/jam = 3.600.000 L/jam → {fmt(perHourL(flux.section * current))} L/jam</span>
+        </li>
+        <li>
+          <b>Langkah 5 · Pecah integral di ujung boom</b>
+          Boom menutup s dari {fmt(boomShift * 1000 - boomLen * 500)} m sampai {fmt(boomShift * 1000 + boomLen * 500)} m.
+          Selang integral boleh dipecah di titik mana pun (sifat aditif):
+          <span class="num-line">
+            menabrak boom: {fmt(perHourL(flux.toBoom))} L/jam<br />
+            lewat di luar ujung: {fmt(perHourL(flux.aroundEnds))} L/jam<br />
+            jumlah: {fmt(perHourL(flux.toBoom + flux.aroundEnds))} L/jam ✓
+          </span>
+        </li>
+        <li>
+          <b>Langkah 6 · Bagian yang lolos di bawah boom</b>
+          Pada arus {fmt(current, 2)} m/s, {fmt(leakFrac * 100, 0)} % dari yang menabrak terseret ke bawah boom:
+          <span class="num-line">tertahan = {fmt(perHourL(flux.toBoom))} × (1 − {fmt(leakFrac, 2)}) = {fmt(perHourL(flux.held))} L/jam</span>
+        </li>
+      {/snippet}
+    </StepGuide>
   {/if}
 </section>
 
@@ -564,23 +822,6 @@
   .small {
     font-size: 12px;
   }
-  .subs {
-    display: flex;
-    flex-wrap: wrap;
-    border-bottom: 1px solid var(--line);
-  }
-  .subs button {
-    border: none;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    background: none;
-    padding: 6px 10px;
-    color: var(--muted);
-  }
-  .subs button.on {
-    color: var(--accent);
-    border-bottom-color: var(--accent);
-  }
   .row {
     display: flex;
     align-items: center;
@@ -591,7 +832,10 @@
     color: var(--text);
     border: 1px solid var(--line);
     border-radius: 6px;
-    padding: 4px 8px;
+    min-height: 36px;
+    padding: 0 10px;
+    font: inherit;
+    cursor: pointer;
   }
   label input[type='range'] {
     width: 100%;
@@ -602,8 +846,9 @@
     gap: 6px;
   }
   .chips button {
-    padding: 4px 10px;
-    font-size: 12.5px;
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 13px;
   }
   .chips button.on {
     border-color: var(--accent);

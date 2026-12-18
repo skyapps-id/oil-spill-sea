@@ -19,6 +19,7 @@
     raster = null,
     annotations = [],
     legend = null,
+    sweep = null,
     describe,
   }: {
     proj: Projection;
@@ -31,6 +32,8 @@
     raster?: { grid: Grid; color: (v: number) => RGBA; pixelated?: boolean; label: string } | null;
     annotations?: Annotation[];
     legend?: { title: string; items: { color: string; label: string }[] } | null;
+    /** Animasi jumlah Riemann: banyak kolom raster (dari barat) yang sudah dijumlahkan. null = tidak sedang animasi. */
+    sweep?: number | null;
     /** Isi popup saat peta diklik, dari koordinat meter UTM. */
     describe: (x: number, y: number) => string;
   } = $props();
@@ -38,6 +41,10 @@
   let container: HTMLDivElement;
   let map: L.Map | undefined = $state();
   let overlay: L.ImageOverlay | undefined;
+  /** Salinan raster yang redup, tampil di bawah raster utama selama animasi sapuan. */
+  let dimOverlay: L.ImageOverlay | undefined;
+  let sweepLine: L.Polyline | undefined;
+  let rasterVersion = $state(0);
   let annotLayer: L.LayerGroup | undefined;
   let cursor = $state('');
 
@@ -110,6 +117,8 @@
     if (!r) {
       overlay?.remove();
       overlay = undefined;
+      dimOverlay?.remove();
+      dimOverlay = undefined;
       return;
     }
     const g = r.grid;
@@ -141,6 +150,49 @@
     } else {
       overlay = L.imageOverlay(url, bounds, { pane: 'field', interactive: false, className: cls }).addTo(map);
     }
+    if (dimOverlay) {
+      dimOverlay.setUrl(url);
+      dimOverlay.setBounds(bounds);
+    }
+    untrack(() => rasterVersion++);
+  });
+
+  // Sapuan: kolom yang sudah dijumlahkan tampil penuh, sisanya redup, garis kuning di batasnya.
+  $effect(() => {
+    const k = sweep;
+    void rasterVersion;
+    const r = untrack(() => raster);
+    if (!map || !overlay || !r) return;
+    const el = overlay.getElement();
+    if (k === null) {
+      if (el) el.style.clipPath = '';
+      dimOverlay?.remove();
+      dimOverlay = undefined;
+      sweepLine?.remove();
+      sweepLine = undefined;
+      return;
+    }
+    const g = r.grid;
+    const frac = Math.max(0, Math.min(1, k / g.nx));
+    const b = overlay.getBounds();
+    if (!dimOverlay) {
+      const url = (el as HTMLImageElement | undefined)?.src ?? '';
+      dimOverlay = L.imageOverlay(url, b, {
+        pane: 'field',
+        interactive: false,
+        opacity: 0.22,
+        className: r.pixelated ? 'field-raster pixelated' : 'field-raster',
+      }).addTo(map);
+      overlay.bringToFront();
+    }
+    if (el) el.style.clipPath = `inset(0 ${((1 - frac) * 100).toFixed(3)}% 0 0)`;
+    const lng = b.getWest() + frac * (b.getEast() - b.getWest());
+    const pts: L.LatLngTuple[] = [
+      [b.getSouth(), lng],
+      [b.getNorth(), lng],
+    ];
+    if (sweepLine) sweepLine.setLatLngs(pts);
+    else sweepLine = L.polyline(pts, { pane: 'annot', color: '#f2c94c', weight: 3, interactive: false }).addTo(map);
   });
 
   // Anotasi: garis, titik, dan label teks.
@@ -273,6 +325,18 @@
     font-size: 12px;
     line-height: 1.6;
     pointer-events: none;
+  }
+  @media (max-width: 700px) {
+    .legend {
+      font-size: 10.5px;
+      line-height: 1.45;
+      padding: 4px 8px;
+      bottom: 40px;
+    }
+    .sw {
+      width: 12px;
+      height: 8px;
+    }
   }
   .legend .title {
     color: var(--muted);
