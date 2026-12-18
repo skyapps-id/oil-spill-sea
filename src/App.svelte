@@ -4,7 +4,7 @@
   import SmokeView, { SMOKE_LABEL } from './components/SmokeView.svelte';
   import Welcome, { introSeen, type Hazard } from './components/Welcome.svelte';
   import { fade } from 'svelte/transition';
-  import { EN, tr, otherLangUrl } from './lib/i18n';
+  import { EN, tr, otherLangUrl, AUTHOR } from './lib/i18n';
   // Ikon garis (gaya Lucide): tetes minyak, gunung, api.
   const ICONS: Record<Hazard, string> = {
     minyak: 'M12 2.7l5.7 5.7a8 8 0 1 1-11.3 0z',
@@ -56,6 +56,16 @@
         <span class="on" aria-current="page">ID</span><a href={langHref} hreflang="en" lang="en" title="English">EN</a>
       {/if}
     </nav>
+    <a
+      class="help"
+      href={AUTHOR.linkedin}
+      target="_blank"
+      rel="noopener author"
+      aria-label={tr(`${AUTHOR.name} di LinkedIn`, `${AUTHOR.name} on LinkedIn`)}
+      title={tr(`Dibuat oleh ${AUTHOR.name} · LinkedIn`, `Made by ${AUTHOR.name} · LinkedIn`)}
+    >
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6zM2 9h4v12H2zM4 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" /></svg>
+    </a>
     <button
       class="help"
       aria-label={tr('Tentang aplikasi dan cara pakai', 'About this app and how to use it')}
@@ -149,6 +159,9 @@
     color: #1a1a1a;
   }
   .help {
+    box-sizing: border-box;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
     width: 36px;
     height: 36px;
     padding: 0;
@@ -157,6 +170,10 @@
     flex: none;
     border-radius: 999px;
     color: var(--muted);
+  }
+  a.help .ico {
+    width: 17px;
+    height: 17px;
   }
   .help:hover {
     color: var(--accent);

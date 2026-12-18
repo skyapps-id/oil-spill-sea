@@ -18,7 +18,7 @@
 </script>
 
 <script lang="ts">
-  import { EN, tr } from '../lib/i18n';
+  import { EN, tr, AUTHOR } from '../lib/i18n';
   // Layar pembuka: apa aplikasi ini, tiga skenario, dan cara memakainya.
   // Muncul sekali di kunjungan pertama; bisa dibuka lagi lewat tombol "?" di header.
   let {
@@ -136,6 +136,13 @@
         'Semua kejadian di aplikasi ini adalah simulasi untuk belajar, bukan data bencana nyata.',
         'Every event in this app is a simulation for learning, not real disaster data.',
       )}
+    </p>
+    <p class="credit">
+      {tr('Dibuat oleh', 'Made by')}
+      <a href={AUTHOR.linkedin} target="_blank" rel="noopener author">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6zM2 9h4v12H2zM4 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" /></svg>{AUTHOR.name}
+      </a>
+      · {tr('terhubung di LinkedIn untuk masukan atau kolaborasi', 'connect on LinkedIn for feedback or collaboration')}
     </p>
   </div>
 </dialog>
@@ -288,6 +295,27 @@
     margin: 12px 0 0;
     font-size: 12px;
     color: var(--muted);
+  }
+  .credit {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .credit a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .credit a:hover {
+    text-decoration: underline;
+  }
+  .credit svg {
+    width: 14px;
+    height: 14px;
+    fill: currentColor;
   }
   @media (max-width: 700px) {
     .box {

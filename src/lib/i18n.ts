@@ -32,3 +32,6 @@ export function otherLangUrl(): string {
 
 /** Alamat situs publik, untuk tautan kanonis dan hreflang. */
 export const SITE_URL = 'https://integral.skyapps.id';
+
+/** Pembuat aplikasi, tampil di header dan layar pembuka. */
+export const AUTHOR = { name: 'Aji Indra Jaya', linkedin: 'https://www.linkedin.com/in/aji-indra-jaya/' };
